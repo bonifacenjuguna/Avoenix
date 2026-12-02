@@ -28,7 +28,7 @@ The file is separate from the app's settings preferences, so **Backup & Restore 
 
 ## Setting up credentials (developer)
 
-Nothing secret is in the source. Put these in `local.properties` (git-ignored; see `local.properties.example`), or in environment variables or `gradle.properties`. A missing value just leaves that provider disabled in the app.
+Nothing secret is in the source. Put these in `local.properties` (git-ignored; see `local.properties.example`), or in environment variables or `gradle.properties`. A missing value just leaves that provider disabled in the app. These are OAuth configuration values, not Android release-signing credentials; release signing is documented separately in [Release signing](RELEASE_SIGNING.md).
 
 ```
 GOOGLE_WEB_CLIENT_ID=...apps.googleusercontent.com
