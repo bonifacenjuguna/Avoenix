@@ -36,8 +36,13 @@ android {
     // existing keystore path and credentials. Gradle properties remain as a compatibility fallback.
     signingConfigs {
         create("release") {
+            // SavahVault supplies local signing material; no credential is stored in this project.
+            // SAVAHVAULT_HOME may point to a custom vault root; otherwise use <user-home>/SavahVault.
+            val vaultHome = System.getenv("SAVAHVAULT_HOME")
+                ?.takeIf { it.isNotBlank() }
+                ?: "${System.getProperty("user.home")}/SavahVault"
             val vaultSigningFile = rootProject.file(
-                "${System.getProperty("user.home")}/SavahVault/Applications/Avoenix/Signing/signing.properties"
+                "${vaultHome}/Applications/Avoenix/Signing/signing.properties"
             )
             val vaultSigning = Properties().apply {
                 if (vaultSigningFile.isFile) {
