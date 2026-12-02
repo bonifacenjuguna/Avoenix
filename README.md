@@ -177,8 +177,7 @@ cp local.properties.example local.properties   # fill in sdk.dir and GOOGLE_WEB_
 - The debug APK is written to `app/build/outputs/apk/debug/`.
 - **Google sign-in is optional.** Without `GOOGLE_WEB_CLIENT_ID` the button says it is not set up. Register the SHA-1 of
   every key you install with (debug, release, and Play App Signing if used). See [`docs/ACCOUNTS.md`](docs/ACCOUNTS.md).
-- **Release signing** reads `AVOENIX_STORE_FILE`, `AVOENIX_STORE_PASSWORD`, `AVOENIX_KEY_ALIAS` and `AVOENIX_KEY_PASSWORD`
-  from your `~/.gradle/gradle.properties`. No secret lives in the repo.
+- **Release signing** uses the local SavahVault signing configuration by default. Set `SAVAHVAULT_HOME` to use a different vault root. The four signing values are read locally; no keystore or password belongs in the repository. See [Release signing](docs/RELEASE_SIGNING.md) for setup, fallback behaviour and APK/AAB verification.
 - Debug and release are signed with different keys, so Android will not install one over the other. Uninstall first.
 
 </details>
@@ -212,6 +211,7 @@ branding/       logo, mascot and README artwork
 | Document | Covers |
 |---|---|
 | [Accounts](docs/ACCOUNTS.md) | Sign-in setup, session validation, diagnostics, debug vs release |
+| [Release signing](docs/RELEASE_SIGNING.md) | SavahVault setup, local signing properties, release APK/AAB builds and signature verification |
 | [Backup format](docs/BACKUP_FORMAT.md) | The `.avx` format and how restore validates it |
 | [Scheduler](docs/SCHEDULER.md) | How scheduled flows are planned, run and recorded |
 | [Notification rules](docs/NOTIFICATION_RULES.md) | How a notification becomes a flow run, and its limits |
