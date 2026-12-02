@@ -46,7 +46,7 @@ class ScheduleCalculatorTest {
         assertEquals(utc(2027, 1, 10, 5), next(sched(h = 8, start = "2027-01-10"), utc(2026, 11, 29)))
     }
 
-    @Test fun `daylight saving: a day can be 23 or 25 hours long, and the wall time stays 08-00`() {
+    @Test fun `daylight saving - a day can be 23 or 25 hours long, and the wall time stays 08-00`() {
         val spring = sched(h = 8, start = "2026-03-01")
         val a = next(spring, utc(2026, 3, 7, 12), NY)!!; val b = next(spring, a, NY)!!
         assertEquals(utc(2026, 3, 7, 13), a); assertEquals(utc(2026, 3, 8, 12), b); assertEquals(23L * 3600_000, b - a)
@@ -60,7 +60,7 @@ class ScheduleCalculatorTest {
         assertEquals(utc(2026, 11, 1, 5, 30), next(sched(h = 1, m = 30, start = "2026-11-01"), utc(2026, 11, 1), NY)) // 01:30 happens twice -> the first (EDT)
     }
 
-    @Test fun `time-zone change: unpinned schedules follow the phone, pinned ones do not`() {
+    @Test fun `time-zone change - unpinned schedules follow the phone, pinned ones do not`() {
         val s = sched(h = 8, start = "2026-11-01")
         assertEquals(utc(2026, 11, 29, 5), next(s, utc(2026, 11, 29), NBO))
         assertEquals(utc(2026, 11, 29, 8), next(s, utc(2026, 11, 29), LON))
