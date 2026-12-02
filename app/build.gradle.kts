@@ -31,16 +31,29 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
-    // Release signing. The four values come from existing Gradle properties (for example ~/.gradle/gradle.properties)
-    // and are passed through exactly as written: never trimmed, filtered, printed or stored in source.
-    // If any is missing the release config is left empty, so debug builds and tests are unaffected and an
-    // attempt to build a signed release fails loudly instead of producing something signed with the wrong key.
+    // Release signing credentials are loaded from the user's SavahVault data directory.
+    // Gradle still performs ordinary Android APK/AAB signing; SavahVault only supplies the
+    // existing keystore path and credentials. Gradle properties remain as a compatibility fallback.
     signingConfigs {
         create("release") {
-            val storeFilePath = providers.gradleProperty("AVOENIX_STORE_FILE").orNull
-            val storePass = providers.gradleProperty("AVOENIX_STORE_PASSWORD").orNull
-            val alias = providers.gradleProperty("AVOENIX_KEY_ALIAS").orNull
-            val keyPass = providers.gradleProperty("AVOENIX_KEY_PASSWORD").orNull
+            val vaultSigningFile = rootProject.file(
+                "${System.getProperty("user.home")}/SavahVault/Applications/Avoenix/Signing/signing.properties"
+            )
+            val vaultSigning = Properties().apply {
+                if (vaultSigningFile.isFile) {
+                    vaultSigningFile.inputStream().use { load(it) }
+                }
+            }
+
+            val storeFilePath = vaultSigning.getProperty("AVOENIX_STORE_FILE")
+                ?: providers.gradleProperty("AVOENIX_STORE_FILE").orNull
+            val storePass = vaultSigning.getProperty("AVOENIX_STORE_PASSWORD")
+                ?: providers.gradleProperty("AVOENIX_STORE_PASSWORD").orNull
+            val alias = vaultSigning.getProperty("AVOENIX_KEY_ALIAS")
+                ?: providers.gradleProperty("AVOENIX_KEY_ALIAS").orNull
+            val keyPass = vaultSigning.getProperty("AVOENIX_KEY_PASSWORD")
+                ?: providers.gradleProperty("AVOENIX_KEY_PASSWORD").orNull
+
             if (storeFilePath != null && storePass != null && alias != null && keyPass != null) {
                 storeFile = rootProject.file(storeFilePath)
                 storePassword = storePass
