@@ -1,0 +1,4 @@
+# Copy these lines into local.properties (which is git-ignored) and fill them in. Leave a line out to leave that provider off.
+# Details: docs/ACCOUNTS.md
+sdk.dir=/path/to/Android/sdk
+GOOGLE_WEB_CLIENT_ID=1234567890-abcdefg.apps.googleusercontent.com

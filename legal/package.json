@@ -1,0 +1,12 @@
+{
+  "name": "avoenix-legal",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Avoenix terms, policies and licences. Bundled into the app and published as a static website.",
+  "type": "module",
+  "scripts": {
+    "build": "node site/build.mjs",
+    "check": "node site/build.mjs --strict",
+    "dev": "node site/build.mjs && npx --yes serve dist"
+  }
+}

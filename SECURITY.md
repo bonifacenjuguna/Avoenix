@@ -1,0 +1,20 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please email **njugunaboniface211@gmail.com** with the subject **Security**. Include the app version (Settings → About),
+your phone model and Android version, and the steps to reproduce. Do not include passwords, one-time codes or private screenshots.
+
+Please do not open a public issue for a security problem. You will get a reply as soon as possible, and credit if you want it.
+
+## Supported versions
+
+| Version | Supported |
+|---|---|
+| Latest release (see the [README](README.md#-releases)) | ✅ |
+| Older releases | ❌ please update |
+
+## What Avoenix keeps
+
+Flows and settings stay on the device. Google ID tokens are verified on the device and never stored or logged. Backups are
+optionally encrypted with a password that cannot be recovered. Details: [Security](legal/app/security.md) and [Privacy](legal/app/privacy.md).

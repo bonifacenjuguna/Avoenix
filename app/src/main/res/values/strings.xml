@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Avoenix</string>
+    <string name="accessibility_description">Avoenix reads and interacts with the accessible interface of only the apps you select, and only while observation or a workflow you started is running. Data stays on your device.</string>
+    <string name="notif_channel_overlay">Avoenix overlay</string>
+    <string name="notif_channel_capture">Avoenix capture</string>
+</resources>

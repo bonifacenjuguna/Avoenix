@@ -1,0 +1,22 @@
+# Checks the legal documents on every change. The website itself is deployed by Vercel when you push
+# (Root Directory = legal), and the app picks the same files up on its next build.
+name: Legal documents
+on:
+  push:
+    paths: ["legal/**"]
+  pull_request:
+    paths: ["legal/**"]
+jobs:
+  build-site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: legal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # Fails on a broken link, missing front matter, unknown {{placeholder}} or a duplicate document.
+      # --strict also fails on any config.json value that still says REPLACE, so a release cannot ship with placeholders.
+      - run: node site/build.mjs --strict

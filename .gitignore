@@ -1,0 +1,49 @@
+# Local Android configuration (SDK paths, OAuth IDs, API keys, signing secrets)
+local.properties
+**/local.properties
+
+# Environment files (keep safe examples/templates tracked)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Gradle and Kotlin caches
+.gradle/
+.kotlin/
+**/.gradle/
+**/.kotlin/
+
+# Build outputs (includes app/build/generated/legalAssets)
+build/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE files
+*.iml
+.idea/
+.vscode/
+
+# Signing files and secrets
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.p8
+google-services.json.local
+
+# Logs and crash dumps
+*.log
+hs_err_pid*
+
+# Node (legal website build)
+node_modules/
+legal/dist/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini

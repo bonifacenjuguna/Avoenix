@@ -1,0 +1,89 @@
+Avoenix Source-Available License, Version 1.0 (DRAFT)
+
+Copyright (c) 2026 Boniface Njuguna. All rights reserved.
+Contact: njugunaboniface211@gmail.com
+
+This license applies to the Avoenix source code, resources, documentation and
+artwork in this repository (the "Software"). "You" means the person or
+organisation using the Software. "Licensor" means Boniface Njuguna.
+
+1. WHAT YOU MAY DO
+
+   The Licensor grants You a free, non-exclusive, non-transferable, revocable
+   license to:
+
+   (a) read and study the source code;
+   (b) build the Software and run it on devices You own or control, for
+       personal, educational, research or security-review purposes;
+   (c) modify the Software for those same purposes, keeping the modified
+       copy private;
+   (d) install the official release APK published by the Licensor for personal
+       use, under the Terms of Use in legal/app/terms.md;
+   (e) fork this repository on a code-hosting platform in order to study it or
+       to propose a contribution back to the Licensor.
+
+2. WHAT YOU MAY NOT DO
+
+   Without the Licensor's written permission, You may not:
+
+   (a) distribute, publish, sell, sublicense or rent the Software or any
+       modified version of it, in source or binary form, including APKs and
+       listings in any app store;
+   (b) use the Software, or any substantial part of it, in a commercial
+       product or service, or offer it as a hosted service;
+   (c) use the Software to build an app that is substantially similar to
+       Avoenix;
+   (d) remove or alter copyright, license or attribution notices;
+   (e) use the name Avoenix, the logo, the mascot "Avo" or other branding
+       except to accurately refer to the original project (see
+       legal/app/brand-and-trademarks.md);
+   (f) use the Software in breach of the law, of another person's rights, or of
+       the Acceptable Use Policy (legal/app/acceptable-use.md).
+
+3. CONTRIBUTIONS
+
+   If You submit a contribution (code, text, artwork) to the Licensor, You
+   confirm that You have the right to do so and You grant the Licensor a
+   perpetual, worldwide, royalty-free, irrevocable license to use, modify,
+   distribute and sublicense it as part of the Software, under this or any
+   other license. You keep the copyright in Your contribution.
+
+4. THIRD-PARTY COMPONENTS
+
+   The Software depends on open-source components. They keep their own licenses
+   (see legal/app/licenses.md). Nothing here changes those licenses, and this
+   license does not apply to them.
+
+5. OWNERSHIP
+
+   The Software is licensed, not sold. Except for the rights expressly granted
+   above, all rights are reserved by the Licensor.
+
+6. NO WARRANTY
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+   PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+
+7. LIMITATION OF LIABILITY
+
+   TO THE EXTENT THE LAW ALLOWS, THE LICENSOR IS NOT LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY ARISING FROM OR IN CONNECTION WITH THE SOFTWARE
+   OR ITS USE. Nothing in this license limits liability that cannot be limited
+   by law.
+
+8. TERMINATION
+
+   This license ends automatically if You breach it. On termination You must
+   stop using the Software and delete Your copies, except for copies You are
+   required by law to keep. Sections 3 to 9 survive termination.
+
+9. GOVERNING LAW
+
+   This license is governed by the laws of Kenya. [CONFIRM: change if another
+   country's law should apply.]
+
+10. PERMISSIONS
+
+   To ask for permission to do something this license does not allow, write to
+   njugunaboniface211@gmail.com.
