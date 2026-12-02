@@ -27,6 +27,7 @@ captures/
 .vscode/
 
 # Signing files and secrets
+**/signing.properties
 *.jks
 *.keystore
 *.p12
