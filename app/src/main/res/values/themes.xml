@@ -5,6 +5,25 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- Launch (splash) theme: the Avoenix logo centred on the app's own background. Follows the device by default. -->
+    <style name="Theme.Avoenix.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Avoenix</item>
+    </style>
+    <!-- One per in-app theme. Android 13+ lets the app pick the splash theme for the next launch (ui/SplashTheme.kt). -->
+    <style name="Theme.Avoenix.Starting.Light" parent="Theme.Avoenix.Starting">
+        <item name="windowSplashScreenBackground">@color/splash_bg_light</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_black</item>
+    </style>
+    <style name="Theme.Avoenix.Starting.Dark" parent="Theme.Avoenix.Starting">
+        <item name="windowSplashScreenBackground">@color/splash_bg_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_white</item>
+    </style>
+    <style name="Theme.Avoenix.Starting.Amoled" parent="Theme.Avoenix.Starting">
+        <item name="windowSplashScreenBackground">@color/splash_bg_amoled</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_white</item>
+    </style>
     <style name="Theme.Avoenix.Transparent" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

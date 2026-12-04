@@ -4,7 +4,7 @@ summary: Short answers to the questions people ask most, in five groups. Tap a q
 group: Support
 order: 3
 version: 1.1
-updated: 2026-12-01
+updated: 2026-12-04
 layout: faq
 ---
 # Privacy and permissions FAQ
@@ -13,15 +13,15 @@ layout: faq
 
 ### Does Avoenix send my data to you?
 
-No. There is no Avoenix server for your data. The internet is used only for optional Google sign-in. See the [Privacy Policy](/privacy).
+Not your flows, files, recordings or screen. If you sign in with Google, a small record (name, email, install ID, phone model, versions, country) is sent to our server so we can count and support users. If you never sign in, nothing is sent. See the [Privacy Policy](/privacy).
 
 ### Is there any tracking, advertising or analytics?
 
-No. Avoenix has no analytics, no advertising SDK, no crash reporter that uploads data and no account server. Every outside party it can involve is listed in [Third-party services](/third-party-services).
+No advertising, no analytics SDK and no crash reporter that uploads data. The only thing we count is the optional Google sign-in record. Every outside party it can involve is listed in [Third-party services](/third-party-services).
 
 ### What can leave my phone?
 
-Only three things, and each one is your choice: the Google sign-in handshake if you sign in, files you share through Android's share sheet, and backups you save somewhere you pick. See [Data Avoenix handles](/data-we-handle).
+Only four things, and each one is your choice: the Google sign-in and its small server record if you sign in, files you share through Android's share sheet, and backups you save somewhere you pick. See [Data Avoenix handles](/data-we-handle).
 
 ### What survives uninstall?
 
@@ -47,7 +47,7 @@ Only apps you approve are read, only to match your rules, and the text is droppe
 
 ### Does it record me secretly?
 
-No. Android shows its own capture prompt and Avoenix shows a notice while recording. Microphone audio is optional and off unless you turn it on. See [Screen capture and microphone](/screen-capture-and-audio).
+No. Android shows its own capture prompt and Avoenix shows a notice while recording. Microphone sound is on by default (Android asks for permission first) and you can turn it off in Capture Studio. See [Screen capture and microphone](/screen-capture-and-audio).
 
 ### Why does it draw over other apps?
 

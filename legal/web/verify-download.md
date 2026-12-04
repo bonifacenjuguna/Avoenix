@@ -21,9 +21,9 @@ Avoenix needs powerful permissions, so it is worth five minutes to be sure the f
 Every release lists a SHA-256 checksum next to its download. Work out the checksum of the file you downloaded and compare the two.
 
 ```
-sha256sum Avoenix_0.0.1.apk          # Linux
-shasum -a 256 Avoenix_0.0.1.apk      # macOS
-Get-FileHash .\Avoenix_0.0.1.apk     # Windows PowerShell
+sha256sum Avoenix_0.0.2.apk          # Linux
+shasum -a 256 Avoenix_0.0.2.apk      # macOS
+Get-FileHash .\Avoenix_0.0.2.apk     # Windows PowerShell
 ```
 
 Replace the name with the file you downloaded. If the values are not exactly the same, do not install it.
@@ -33,7 +33,7 @@ Replace the name with the file you downloaded. If the values are not exactly the
 If you have the Android SDK tools, run:
 
 ```
-apksigner verify --print-certs Avoenix_0.0.1.apk
+apksigner verify --print-certs Avoenix_0.0.2.apk
 ```
 
 The SHA-1 fingerprint of the signing certificate should be:

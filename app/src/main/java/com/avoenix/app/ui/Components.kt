@@ -46,6 +46,13 @@ import java.util.Locale
 fun rememberTick(periodMs: Long = 1000): Int {
     var t by remember { mutableIntStateOf(0) }
     LaunchedEffect(periodMs) { while (true) { delay(periodMs); t++ } }
+    // Coming back from Android's settings (where permissions are changed) refreshes at once instead of waiting for the next tick.
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) t++ }
+        owner.lifecycle.addObserver(o)
+        onDispose { owner.lifecycle.removeObserver(o) }
+    }
     return t
 }
 
@@ -77,14 +84,18 @@ fun RowDivider() { HorizontalDivider(color = MaterialTheme.colorScheme.outline, 
 @Composable
 fun ListRow(
     title: String, subtitle: String? = null, icon: ImageVector? = null,
-    trailing: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, enabled: Boolean = true
+    trailing: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null
 ) {
     val m = if (onClick != null && enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
     Row(
         m.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (icon != null) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(14.dp))
+        } else if (icon != null) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(16.dp))
         }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Device default in dark mode = the app's Dark theme. -->
+    <color name="splash_bg">#FF111418</color>
+</resources>

@@ -35,6 +35,7 @@ private val pages = listOf(
     PageEntry(Dest.APPS, "Supported Apps", "Apps Avoenix may observe", "apps supported observe accessibility selected capabilities"),
     PageEntry(Dest.INSPECTOR, "UI Inspector", "Browse an app's interface elements", "inspect inspector elements hierarchy ui tree"),
     PageEntry(Dest.SCHEDULES, "Schedules", "Run flows at set times", "schedule schedules scheduler timer time daily weekly repeat once recurring run later automatic alarm retry charging wifi battery"),
+    PageEntry(Dest.ANALYSIS, "Smart Analysis", "Conflicts, logic checks, structure and dependencies", "analysis analyse analyze smart aai conflict conflicts clash logic contradiction dead branch unreachable dependency dependencies map weakness problem check validate review health"),
     PageEntry(Dest.NOTIF_RULES, "Notification Rules", "Notifications · run flows when a notification matches", "notification notifications rule rules trigger match keyword title text app listener access whatsapp message dismiss cooldown"),
     PageEntry(Dest.ACTIVITY, "Activity and History", "Events, flow runs, observations, captures", "activity history log events runs observations captures clear"),
     PageEntry(Dest.PERMISSIONS, "Permission Centre", "Engines, permissions and what is collected", "permission permissions privacy engines engine switch enable overlay accessibility notifications microphone storage battery data collected stored"),

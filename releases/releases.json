@@ -6,11 +6,17 @@
   "releases": [
     {
       "version": "0.0.1",
-      "date": "2026-12-01",
+      "date": "2026-12-02",
       "minAndroid": "8.0",
-      "sha256": null,
-      "size": null,
+      "sha256": "88589d4fba4675238adbed73c0e69fe794db000b39648824ca295146b29db596",
+      "size": 13275556,
       "summary": "First public release"
+    },
+    {
+      "version": "0.0.2",
+      "date": "2026-12-04",
+      "minAndroid": "8.0",
+      "summary": "Smart Analysis, admin dashboard, new logo and mascot, recording sound and permission fixes"
     }
   ]
 }

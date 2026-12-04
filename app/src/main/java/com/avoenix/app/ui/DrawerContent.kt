@@ -23,7 +23,7 @@ import com.avoenix.app.core.*
 
 /** Everything the menu offers, in the order it is shown. null is a divider. */
 private val menuItems: List<Dest?> = listOf(
-    Dest.CAPTURE, Dest.SCHEDULES, Dest.ACTIVITY, Dest.INSPECTOR, Dest.PERMISSIONS, Dest.NOTIFICATIONS,
+    Dest.CAPTURE, Dest.SCHEDULES, Dest.ANALYSIS, Dest.ACTIVITY, Dest.INSPECTOR, Dest.PERMISSIONS, Dest.NOTIFICATIONS,
     null,
     Dest.DEVELOPER, Dest.BACKUP, Dest.HELP, Dest.LEGAL
 )

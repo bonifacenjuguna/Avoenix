@@ -4,9 +4,14 @@
   "version": "1.0.0",
   "description": "Avoenix terms, policies and licences. Bundled into the app and published as a static website.",
   "type": "module",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  },
   "scripts": {
     "build": "node site/build.mjs",
     "check": "node site/build.mjs --strict",
-    "dev": "node site/build.mjs && npx --yes serve dist"
+    "dev": "node site/build.mjs && npx --yes serve dist",
+    "selftest": "node db/selftest.mjs"
   }
 }

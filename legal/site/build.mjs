@@ -3,11 +3,15 @@
 // Writes legal/dist/  (this is what Vercel serves)
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, rmSync, copyFileSync, existsSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist');
 const STRICT = process.argv.includes('--strict');
+// Icon links carry a short hash of the icon files, so a changed logo reaches browsers at once instead of after their cache expires.
+const ICON_FILES = ['favicon.ico', 'assets/favicon.png', 'assets/apple-touch-icon.png'];
+const ICON_V = createHash('sha1').update(ICON_FILES.map((f) => readFileSync(join(ROOT, 'site', f))).join('|')).digest('hex').slice(0, 8);
 const problems = [];
 const warn = (m) => problems.push(m);
 
@@ -60,7 +64,7 @@ const PATHS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n] || ''}</svg>`;
-const LOGO = '<svg class="logo" viewBox="0.5 4.5 23 15" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8.88,12.99 L8.91,13.02 L8.76,13.23 L8.78,13.43 L8.61,13.85 L8.57,14.08 L8.37,14.60 L8.24,14.82 L8.20,14.96 L8.20,15.07 L8.23,15.10 L8.17,15.13 L8.54,15.16 L12.41,15.19 L12.58,15.30 L12.77,15.52 L15.16,18.95 L18.95,18.95 L14.46,12.62 L14.26,12.39 L14.11,12.28 L13.98,12.23 L10.33,12.25 L9.91,12.35 L9.50,12.53 L9.15,12.75Z M1.00,18.93 L4.83,18.95 L8.52,13.35 L11.96,8.02 L14.03,10.95 L16.92,10.96 L17.21,10.99 L16.88,11.03 L16.92,11.06 L16.83,11.16 L16.66,11.25 L16.34,11.49 L16.22,11.53 L16.00,11.73 L15.64,11.82 L15.20,12.05 L14.91,12.05 L19.81,18.95 L23.00,18.95 L22.49,18.17 L19.51,13.87 L19.53,13.79 L21.93,10.95 L17.91,10.95 L17.71,10.87 L17.57,10.73 L14.02,5.46 L13.80,5.21 L13.66,5.11 L13.50,5.05 L10.41,5.05 L10.31,5.08 L10.08,5.22 L9.72,5.65 L4.87,13.09Z"/></svg>';
+const LOGO = '<svg class="logo" viewBox="0 0 88.74 100" aria-hidden="true"><path fill="currentColor" d="M12.89,68.3 L38.79,22 L58.98,56.66 L65.47,46.61 L38.79,0 L0,68.3 Z M48.63,100 L88.74,39.3 L73.93,39.4 L48.21,79.83 L34.6,57.65 L21.59,57.63 Z M24.91,53.04 L31.02,42.65 L46.12,42.65 L52.16,53.04 Z"/></svg>';
 
 // ---------- tiny markdown ----------
 function inline(text, links) {
@@ -145,7 +149,7 @@ const docs = [...list(join(ROOT, 'app')).map((f) => parseDoc(f, 'app')), ...list
 const bySlug = new Map(docs.map((d) => [d.slug, d]));
 const seen = new Set();
 for (const d of docs) { if (seen.has(d.slug)) warn(`duplicate slug "${d.slug}" (in both app/ and web/)`); seen.add(d.slug); }
-const reserved = new Set(['index', '404', 'assets', 'style', 'app', 'theme', 'legal', 'sitemap', 'robots', 'search']);
+const reserved = new Set(['index', '404', 'assets', 'style', 'app', 'theme', 'legal', 'sitemap', 'robots', 'search', 'admin', 'api']);
 for (const d of docs) if (reserved.has(d.slug)) warn(`slug "${d.slug}" is reserved`);
 for (const d of docs) if (!GROUP_ORDER.includes(d.group)) warn(`${d.slug}: group "${d.group}" is not in the group list in build.mjs`);
 const sorted = [...docs].sort((a, b) => gRank(a.group) - gRank(b.group) || a.order - b.order);
@@ -177,8 +181,9 @@ function shell({ title, desc, path, body, current = '', type = 'article' }) {
 <meta property="og:url" content="${esc(url)}">
 <meta property="og:image" content="${esc(OG)}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" href="/assets/favicon.png">
-<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico?v=${ICON_V}" sizes="any">
+<link rel="icon" type="image/png" href="/assets/favicon.png?v=${ICON_V}">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=${ICON_V}">
 <link rel="preload" href="/assets/fonts/inter-400.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/assets/fonts/inter-800.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/style.css">
@@ -237,12 +242,27 @@ function footCol(title, slugs) {
 }
 
 // ---------- build ----------
+// Every image the pages and scripts point at gets ?v=<hash of that file>. Without it a browser keeps showing an old picture
+// (for example an old mascot) from its cache for days, because the address never changed.
+function bustImages(dir) {
+  const hashOf = new Map();
+  const v = (name) => { if (!hashOf.has(name)) hashOf.set(name, createHash('sha1').update(readFileSync(join(dir, 'assets', name))).digest('hex').slice(0, 8)); return hashOf.get(name); };
+  const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (f === 'fonts' ? [] : walk(p)) : [p]; });
+  const re = /(\/assets\/)([\w.-]+\.(?:png|jpg|jpeg|webp|svg|gif|ico))(?![\w.?-])/g;
+  for (const f of walk(dir).filter((p) => /\.(html|js|css|json)$/.test(p))) {
+    const t = readFileSync(f, 'utf8');
+    const out = t.replace(re, (m, pre, name) => (existsSync(join(dir, 'assets', name)) ? `${pre}${name}?v=${v(name)}` : m));
+    if (out !== t) writeFileSync(f, out);
+  }
+}
+
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'assets', 'fonts'), { recursive: true });
 mkdirSync(join(OUT, '.well-known'), { recursive: true });
-for (const f of ['style.css', 'app.js', 'theme.js']) copyFileSync(join(ROOT, 'site', f), join(OUT, f));
+for (const f of ['style.css', 'app.js', 'theme.js', 'admin.js', 'admin.css', 'favicon.ico']) copyFileSync(join(ROOT, 'site', f), join(OUT, f));
 const copyDir = (from, to) => { for (const f of readdirSync(from)) { const p = join(from, f); if (statSync(p).isDirectory()) { mkdirSync(join(to, f), { recursive: true }); copyDir(p, join(to, f)); } else copyFileSync(p, join(to, f)); } };
 copyDir(join(ROOT, 'site/assets'), join(OUT, 'assets'));
+writeFileSync(join(OUT, 'admin.html'), readFileSync(join(ROOT, 'site', 'admin.html'), 'utf8').replaceAll('{{ICON_V}}', ICON_V));
 
 // Everyday words people type that the documents phrase differently. Only affects search.
 const KEYWORDS = {
@@ -323,18 +343,18 @@ const permCount = (() => { try { const t = bySlug.get('permissions').body; retur
 const homeBody = `<section class="hero"><div class="wrap hero-grid">
   <div>
     <p class="eyebrow">Trust centre</p>
-    <h1>Your phone. Your data. <em>Nothing leaves.</em></h1>
-    <p class="lead">${esc(config.appName)} runs entirely on your device. Here is every promise we make, every permission we ask for and every rule we ask you to follow, in plain words.</p>
+    <h1>Your phone. Your data. <em>Your call.</em></h1>
+    <p class="lead">${esc(config.appName)} keeps your flows, files and screen on your device. Here is every promise we make, every permission we ask for and every rule we ask you to follow, in plain words.</p>
     <div class="cta"><a class="btn primary" href="/privacy-at-a-glance">Privacy in one page${icon('arrow')}</a><a class="btn" href="/data-deletion">${icon('trash')}Delete my data</a><button class="btn js-only" type="button" data-search>${icon('search')}Search</button></div>
   </div>
-  <div class="hero-art" aria-hidden="true"><span class="bubble">Hi, I am Avo. Everything stays on your phone.</span><img src="/assets/avo.png" alt="" width="360" height="470"></div>
+  <div class="hero-art" aria-hidden="true"><span class="bubble">Hi, I am Avo. Your flows and files stay on your phone.</span><img src="/assets/avo.png" alt="" width="360" height="470"></div>
 </div></section>
 <div class="wrap">
   <div class="facts" role="list">
-    <div class="fact" role="listitem"><b>0</b><span>servers that receive your data</span></div>
+    <div class="fact" role="listitem"><b>0</b><span>flows, files or screens sent to a server</span></div>
     <div class="fact" role="listitem"><b>0</b><span>ads, analytics or trackers</span></div>
     <div class="fact" role="listitem"><b>${permCount}</b><span>permissions, each explained before it is asked</span></div>
-    <div class="fact" role="listitem"><b>1</b><span>optional internet use: signing in with Google</span></div>
+    <div class="fact" role="listitem"><b>1</b><span>optional internet use: Google sign-in and its small record</span></div>
   </div>
 
   <section class="sec"><h2>What do you need today?</h2><p class="sub">Pick the thing you came for. Every card goes straight to the answer.</p>
@@ -350,7 +370,7 @@ const homeBody = `<section class="hero"><div class="wrap hero-grid">
 
   <section class="sec"><h2>Four promises, and where to check them</h2><p class="sub">Short claims are easy to make. Each of these links to the document that backs it up.</p>
     <div class="cards">
-      ${promise('privacy', 'phone', 'Stays on your phone', 'No Avoenix server receives your flows, screenshots or screen content.')}
+      ${promise('privacy', 'phone', 'Stays on your phone', 'Your flows, screenshots and screen content never reach a server. Signing in only adds a small sign-in record.')}
       ${promise('accessibility-disclosure', 'eye', 'Only apps you pick', 'It observes only the apps you select and never reads password fields.')}
       ${promise('automation-disclaimer', 'stop', 'Easy to stop', 'Emergency stop, timeouts, rate limits and a loop breaker are built in.')}
       ${promise('third-party-services', 'shield', 'No hidden extras', 'No advertising, analytics or crash-reporting services. Every outside party is listed.')}
@@ -387,10 +407,11 @@ writeFileSync(join(OUT, 'legal.json'), JSON.stringify({ app: config.appName, sit
 writeFileSync(join(OUT, 'search.json'), JSON.stringify(searchIndex));
 const stamp = (d) => d.updated || config.effective;
 writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${config.site}/</loc><lastmod>${config.effective}</lastmod></url>\n${sorted.map((d) => `<url><loc>${config.site}/${d.slug}</loc><lastmod>${stamp(d)}</lastmod></url>`).join('\n')}\n</urlset>\n`);
-writeFileSync(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${config.site}/sitemap.xml\n`);
+writeFileSync(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${config.site}/sitemap.xml\n`);
 const expires = new Date(Date.now() + 365 * 864e5).toISOString().replace(/\.\d+Z$/, 'Z');
 writeFileSync(join(OUT, '.well-known', 'security.txt'), `Contact: mailto:${config.email}\nExpires: ${expires}\nPreferred-Languages: en\nCanonical: ${config.site}/.well-known/security.txt\nPolicy: ${config.site}/security\n`);
 
+bustImages(OUT);
 console.log(`Built ${docs.length} documents (${docs.filter((d) => d.inApp).length} in the app, ${docs.filter((d) => !d.inApp).length} website only) into dist/`);
 if (problems.length) {
   console.log(`\n${problems.length} thing(s) to fix:`); for (const p of problems) console.log(' - ' + p);

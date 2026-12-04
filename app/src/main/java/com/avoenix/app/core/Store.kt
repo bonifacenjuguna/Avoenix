@@ -157,7 +157,7 @@ class Store(context: Context) {
 
     // ---- capture ----
     var recordAudio: Boolean
-        get() = p.getBoolean("rec_audio", false); set(v) = p.edit().putBoolean("rec_audio", v).apply()
+        get() = p.getBoolean("rec_audio", true); set(v) = p.edit().putBoolean("rec_audio", v).apply()
     var recordFps: Int
         get() = p.getInt("rec_fps", 30); set(v) = p.edit().putInt("rec_fps", v).apply()
     var recordBitrateMbps: Int
@@ -226,6 +226,11 @@ class Store(context: Context) {
     /** Off by default. When on, the last few notifications from approved apps are kept in memory (never saved) to help write rules. */
     var notifSamples: Boolean
         get() = p.getBoolean("notif_samples", false); set(v) = p.edit().putBoolean("notif_samples", v).apply()
+
+    // ---- smart analysis (AAI): findings the person chose to hide, by stable key. Local only, not part of backups. ----
+    var aaiIgnored: Set<String>
+        get() = p.getStringSet("aai_ignored", emptySet()) ?: emptySet()
+        set(v) = p.edit().putStringSet("aai_ignored", v).apply()
 
     // ---- flow editor ----
     var flowTipSeen: Boolean

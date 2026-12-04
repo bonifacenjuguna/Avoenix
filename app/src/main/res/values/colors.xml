@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Splash backgrounds = the app's own background for each theme (core/Tokens.kt). -->
+    <color name="splash_bg">#FFF6F7F9</color>
+    <color name="splash_bg_light">#FFF6F7F9</color>
+    <color name="splash_bg_dark">#FF111418</color>
+    <color name="splash_bg_amoled">#FF000000</color>
+</resources>

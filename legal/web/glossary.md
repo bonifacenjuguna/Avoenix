@@ -4,7 +4,7 @@ summary: Every technical word used in these documents, explained in one or two p
 group: Start here
 order: 3
 version: 1.0
-updated: 2026-12-01
+updated: 2026-12-04
 ---
 # Glossary
 
@@ -31,7 +31,7 @@ Words you will meet in Avoenix and in these documents. Each one links to where i
 
 ## Data and security
 
-- **Local profile:** your optional profile (random ID, name, avatar) stored only on your phone. See [Account and sign-in data](/account-data).
+- **Local profile:** your optional profile (random ID, name, avatar) stored on your phone (and, if you sign in, a small record on our server). See [Account and sign-in data](/account-data).
 - **Backup (.avx file):** one file holding your flows and, if you choose, your settings. See [Backup and restore data](/backup-data).
 - **AES-256-GCM:** a strong, widely used way to encrypt a file and detect any change to it. Avoenix uses it for password-protected backups.
 - **PBKDF2:** a method that turns your password into an encryption key slowly on purpose, so guessing is hard. Avoenix runs it 600,000 times.

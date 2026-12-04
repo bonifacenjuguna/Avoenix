@@ -68,7 +68,7 @@ const [cmd, ...args] = process.argv.slice(2);
 
 if (cmd === 'add') {
   const apk = args.find((a) => !a.startsWith('--') && existsSync(a));
-  if (!apk) fail('give the path to the APK: node tools/release/release.mjs add path/to/Avoenix_0.0.1.apk');
+  if (!apk) fail('give the path to the APK: node tools/release/release.mjs add path/to/Avoenix_0.0.2.apk');
   const version = flag(args, 'version') ?? basename(apk).match(/(\d+\.\d+\.\d+)/)?.[1];
   if (!version || !/^\d+\.\d+\.\d+$/.test(version)) fail('could not work out the version; pass --version 1.2.3');
   const db = load();

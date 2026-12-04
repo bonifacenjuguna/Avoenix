@@ -5,6 +5,8 @@
 Please email **njugunaboniface211@gmail.com** with the subject **Security**. Include the app version (Settings → About),
 your phone model and Android version, and the steps to reproduce. Do not include passwords, one-time codes or private screenshots.
 
+The website's admin dashboard and its API (`legal/api`) are in scope too; see [`docs/ADMIN.md`](docs/ADMIN.md).
+
 Please do not open a public issue for a security problem. You will get a reply as soon as possible, and credit if you want it.
 
 ## Supported versions
@@ -16,5 +18,5 @@ Please do not open a public issue for a security problem. You will get a reply a
 
 ## What Avoenix keeps
 
-Flows and settings stay on the device. Google ID tokens are verified on the device and never stored or logged. Backups are
+Flows and settings stay on the device. Google ID tokens are verified on the device and never stored or logged. If you sign in, a small sign-in record is kept on the Avoenix server (see [Account and sign-in data](legal/app/account-data.md)). Backups are
 optionally encrypted with a password that cannot be recovered. Details: [Security](legal/app/security.md) and [Privacy](legal/app/privacy.md).

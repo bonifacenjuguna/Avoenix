@@ -1,24 +1,25 @@
-# Accounts (local, optional)
+# Accounts (optional)
 
-Avoenix works fully without an account. Signing in is optional and gives you a **profile that lives on this phone**.
+Avoenix works fully without an account. Signing in is optional. It gives you a **profile that lives on this phone** and adds a **small sign-in record on the Avoenix server** so the owner can count and support users (see [ADMIN.md](ADMIN.md)).
 
 ## The idea
 
-- The **local account** is the identity inside Avoenix. It gets a random UUID (v4) on the device when it is created. That UUID never changes and is the id a future backend would register.
+- The **local account** is the identity inside Avoenix. It gets a random UUID (v4) on the device when it is created. That UUID never changes. It is the install ID the server links to the Google account (see "The Avoenix server" below).
 - **Google** is only a way to prove who is signing in. It never owns the profile. Display name and avatar belong to the local account.
 - A provider identity can belong to only one local account on the phone, and accounts are **never merged automatically** (not by email, not by name).
 - The last remaining sign-in method can never be unlinked. This rule is enforced in `AccountManager`, not just in the UI.
-- Signing out ends the session and nothing else. There is no account deletion in this version.
+- Signing out ends the session and nothing else. There is no deletion of the local profile in the app (uninstall or clear storage); the **server record** can be removed with "Remove my record from Avoenix servers" on the Account screen.
 
-## What is local-only (please read)
+## What lives where (please read)
 
-There is no server. Linking is recorded on this phone only. Nothing is "globally verified", and it does not carry over to another device. Each sign-in is verified on the phone at the moment it happens (below), but no server confirms ownership afterwards.
+- **On the phone:** the profile (UUID, name, avatar, linked sign-in IDs). Linking is recorded on this phone and does not carry to another phone.
+- **On the Avoenix server, only if you sign in:** a small record, described in "The Avoenix server" below. Flows, files, recordings, notifications and app lists are never sent.
 
 ## What is stored
 
 `files/account/account.json` in the app's private storage: the local UUID, display name, avatar reference, and for each linked provider its stable user id and the time it was linked.
 
-Not stored: provider tokens, ID tokens, emails, profile photos. Because no token is kept, there is nothing for Android Keystore to protect and nothing that can expire; if a person revokes Avoenix in their Google account, Avoenix finds out the next time that provider is used and the sign-in simply fails.
+Not stored on the phone: provider tokens, ID tokens, emails, profile photos. Because no token is kept, there is nothing for Android Keystore to protect and nothing that can expire; if a person revokes Avoenix in their Google account, Avoenix finds out the next time that provider is used and the sign-in simply fails.
 
 The file is separate from the app's settings preferences, so **Backup & Restore never reads or writes it** and "Delete all app data" leaves it alone.
 
@@ -58,13 +59,19 @@ Import the official SVG with Android Studio: *Right-click res/drawable, New, Vec
 | Persistence (swappable) | `account/AccountStore.kt` |
 | What screens call | `account/Accounts.kt` |
 | Google | `account/GoogleAuth.kt`, `GoogleIdTokenVerifier.kt` |
+| Server record (register, ping, delete) | `account/ServerSync.kt` |
 | Screens | `ui/AccountScreen.kt`, Settings hub in `ui/ActivitySettingsScreens.kt` |
 | Mascot (Avo) | `branding/avoenix-mascot.png` (master, transparent), `res/drawable-nodpi/ic_avatar_avo.png` (profile avatar crop), `res/drawable-nodpi/avo_mascot.png` (full body, used in Overlay Studio) |
 
-## Ready for a backend later
+## The Avoenix server
 
-The UUID is the account id to register. `AccountStore` can be backed by a database or a synced store without touching the rules. A future server would turn "linked on this phone" into "verified by the server" by receiving the same provider proof (the Google ID token) and checking it itself.
+Right after a successful Google sign-in, `account/ServerSync.kt` sends the Google ID token (once), the display name, the UUID of this install, the phone make and model, the Android version and the app version and build to `https://avoenix.vercel.app/api/app/register`.
+The server asks Google to confirm the token (and checks its audience), then stores the record in Neon Postgres. The token itself is never stored. The server returns a private key that the app keeps in its own preferences; only a SHA-256 hash of it is stored server-side.
 
+While signed in, the app sends a small ping (at most every 6 hours, from `Accounts.onAppOpen`) with that key, the app version and the display name, which feeds "last seen" and "active users". If the server no longer knows the install, pings stop.
+Registration and pings run in the background and never block or fail a sign-in. **Remove my record from Avoenix servers** (Account screen) calls `/api/app/delete` with the same key, and the owner can also delete users in the dashboard.
+
+What the server stores, how to set it up and how it is protected is in [ADMIN.md](ADMIN.md). The wording for people is in `legal/app/account-data.md` and `legal/app/privacy.md`.
 
 ## Profile picture (local photo)
 

@@ -3,12 +3,23 @@ title: Legal changelog
 summary: Every change to Avoenix's terms and policies, newest first.
 group: Support
 order: 4
-version: 1.1
-updated: 2026-12-01
+version: 1.2
+updated: 2026-12-04
 ---
 # Legal changelog
 
 Each entry says what changed and when. Minor wording fixes are not listed.
+
+## 2026-12-04, sign-in record on our server (version 1.1)
+
+**This changes how Avoenix handles your data if you sign in with Google.** If you never sign in, nothing changes and nothing is sent.
+
+- **New:** after you sign in, Avoenix sends a small record to our server: your Google account ID, name and email (and whether it is verified), your display name, a random install ID, your phone's make and model, Android and Avoenix versions, the approximate country of your connection, and sign-in counts and times. While you stay signed in, a small update is sent at most every 6 hours. Your flows, files, recordings, notifications and screen are never sent.
+- **Why:** to count users and see which versions and phones are in use, to give support, and to keep the service safe. Only the Avoenix operator sees it, behind a password.
+- **Your control:** **Remove my record from Avoenix servers** on the Account screen deletes it immediately, or email us.
+- **Service providers:** the website and sign-in service run on Vercel and the record is stored in Neon (added to Third-party services).
+- **Also:** recording sound is now on by default (Android still asks for microphone permission, and you can turn it off); a private admin area uses one sign-in cookie for the operator only.
+- Updated documents: Privacy Policy, Account and sign-in data, Google Sign-In, Data Avoenix handles, Third-party services, Permissions explained, Screen capture and microphone, Security, Children and age, Your privacy rights, Data deletion, Cookies and website, Privacy at a glance, FAQ.
 
 ## 2026-12-01, website redesign
 

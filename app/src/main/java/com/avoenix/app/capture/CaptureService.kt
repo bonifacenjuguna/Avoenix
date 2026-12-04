@@ -57,6 +57,8 @@ class CaptureService : Service() {
     private var recW = 0
     private var recH = 0
     private var returnToRecorder = false
+    /** True while the foreground service is also declared as a microphone user. Without that Android 11+ feeds a background app silence. */
+    private var micForeground = false
     private val idleRunnable = Runnable {
         if (!Core.recording.value) {
             Core.log(Engine.CAPTURE, "Capture session ended after being idle")
@@ -247,7 +249,23 @@ class CaptureService : Service() {
         val store = Core.store
         val useAudio = store.recordAudio &&
             ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (store.recordAudio && !useAudio) Core.log(Engine.CAPTURE, "Microphone permission missing; recording without audio", Severity.WARNING)
+        if (store.recordAudio && !useAudio) {
+            Core.log(Engine.CAPTURE, "Microphone permission missing; recording without audio", Severity.WARNING)
+            Toast.makeText(this, "Recording without sound: microphone permission is not granted", Toast.LENGTH_LONG).show()
+        }
+        // Tell Android this service uses the microphone BEFORE the recorder opens it; otherwise the audio track comes out silent.
+        micForeground = useAudio
+        var micOk = useAudio
+        if (useAudio) {
+            micOk = runCatching { startFg("Starting recording", recording = true) }.isSuccess
+            if (!micOk) {
+                micForeground = false
+                runCatching { startFg("Starting recording", recording = true) }
+                Core.log(Engine.CAPTURE, "Android refused microphone use for this service; recording without audio", Severity.WARNING)
+                Toast.makeText(this, "Recording without sound: Android blocked microphone access", Toast.LENGTH_LONG).show()
+            }
+        }
+        val withAudio = useAudio && micOk
         var t: RecordingTarget? = null
         try {
             val scale = store.recordScalePercent.coerceIn(25, 100) / 100f
@@ -257,11 +275,16 @@ class CaptureService : Service() {
             target = t
             @Suppress("DEPRECATION")
             val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
-            if (useAudio) r.setAudioSource(MediaRecorder.AudioSource.MIC)
+            if (withAudio) r.setAudioSource(MediaRecorder.AudioSource.MIC)
             r.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             r.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-            if (useAudio) r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            if (withAudio) {
+                r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                r.setAudioChannels(1)
+                r.setAudioSamplingRate(44_100)
+                r.setAudioEncodingBitRate(128_000)
+            }
             r.setVideoSize(w, h)
             r.setVideoFrameRate(store.recordFps)
             r.setVideoEncodingBitRate(store.recordBitrateMbps * 1_000_000)
@@ -292,6 +315,7 @@ class CaptureService : Service() {
             } else Core.log(Engine.CAPTURE, "Recording started (overlay kept visible, so it is in the video)")
         } catch (e: Exception) {
             Core.log(Engine.CAPTURE, "Recording failed to start: ${e.message}", Severity.ERROR)
+            micForeground = false
             cleanupRecorder()
             t?.let { repo.cancelRecording(it) }
             target = null
@@ -348,6 +372,7 @@ class CaptureService : Service() {
         runCatching { display?.resize(width, height, dpi) }
         runCatching { recorder?.reset(); recorder?.release() }
         recorder = null
+        micForeground = false
         Core.recording.value = false
         Core.recordingPaused.value = false
     }
@@ -409,8 +434,11 @@ class CaptureService : Service() {
             b.addAction(0, "End session", pi(ACTION_RELEASE))
         }
         val n: Notification = b.build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        else startForeground(NOTIF_ID, n)
+        if (Build.VERSION.SDK_INT >= 29) {
+            var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            if (micForeground && Build.VERSION.SDK_INT >= 30) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            startForeground(NOTIF_ID, n, type)
+        } else startForeground(NOTIF_ID, n)
     }
 
     private fun pi(action: String): PendingIntent = PendingIntent.getService(

@@ -32,7 +32,7 @@ import com.avoenix.app.core.*
 import com.avoenix.app.storage.MediaItem
 
 fun appVersionName(ctx: android.content.Context): String =
-    runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "0.0.1"
+    runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "0.0.2"
 
 // ======================================================================================================
 // Activity and History: the one place where everything that happened is listed

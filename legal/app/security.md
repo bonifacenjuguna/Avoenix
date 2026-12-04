@@ -3,14 +3,14 @@ title: Security
 summary: How Avoenix protects your data, and how to report a problem.
 group: Privacy and data
 order: 12
-version: 1.0
-updated: 2026-11-30
+version: 1.1
+updated: 2026-12-04
 ---
 # Security
 
 ## What Avoenix does
 
-- Keeps data on your phone, in private storage, with no developer server to breach.
+- Keeps your flows, files and settings on your phone, in private storage. The only server record is the small sign-in record, behind a password-protected admin page.
 - Stores no passwords and no sign-in tokens.
 - Verifies Google sign-in on the phone (signature, issuer, audience, expiry, fresh nonce).
 - Encrypts password-protected backups with AES-256-GCM and PBKDF2.

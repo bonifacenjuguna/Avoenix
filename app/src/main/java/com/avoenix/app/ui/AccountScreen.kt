@@ -109,6 +109,7 @@ fun AccountScreen(onBack: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     var confirmUnlink by remember { mutableStateOf<Provider?>(null) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var confirmServerDelete by remember { mutableStateOf(false) }
     var showMemberSince by remember { mutableStateOf(false) }
     var photoSheet by remember { mutableStateOf(false) }
     var photoBusy by remember { mutableStateOf(false) }
@@ -149,6 +150,13 @@ fun AccountScreen(onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "When you sign in, Avoenix counts the sign-in on its website: your Google name and email, an install ID, your phone model and the app version. Your flows, files and recordings are never sent.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                )
+                Spacer(Modifier.height(4.dp))
                 HelpLink("account", "About accounts")
                 LegalConsentLine()
             } else {
@@ -223,6 +231,9 @@ fun AccountScreen(onBack: () -> Unit) {
                 SecondaryButton("Sign out", Modifier.fillMaxWidth(), Icons.AutoMirrored.Outlined.Logout, enabled = busy == null) {
                     confirmSignOut = true
                 }
+                TextButton(onClick = { confirmServerDelete = true }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) {
+                    Text("Remove my record from Avoenix servers", color = MaterialTheme.colorScheme.error)
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -241,6 +252,18 @@ fun AccountScreen(onBack: () -> Unit) {
             TextButton(enabled = AccountManager.cleanName(draft) != null, onClick = { editing = false; report(Accounts.updateDisplayName(draft)) }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } }
+    )
+
+    if (confirmServerDelete) AlertDialog(
+        onDismissRequest = { confirmServerDelete = false },
+        title = { Text("Remove your record?") },
+        text = { Text("This deletes your name, email and install details from the Avoenix server. Your profile on this phone stays. Signing in again adds you back.") },
+        confirmButton = {
+            TextButton(onClick = { confirmServerDelete = false; scope.launch { report(Accounts.deleteServerData(ctx)) } }) {
+                Text("Remove", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = { confirmServerDelete = false }) { Text("Cancel") } }
     )
 
     if (confirmSignOut) AlertDialog(
@@ -301,7 +324,7 @@ private fun SignedOutHero(returning: Boolean) {
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(cs.primary.copy(alpha = 0.32f), Color.Transparent)), CircleShape))
             Image(
                 painterResource(R.drawable.avo_mascot), null,
-                Modifier.height(168.dp).aspectRatio(429f / 560f).graphicsLayer { translationY = -8.dp.toPx() * bob }
+                Modifier.height(168.dp).aspectRatio(425f / 560f).graphicsLayer { translationY = -8.dp.toPx() * bob }
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -319,7 +342,7 @@ private fun SignedOutHero(returning: Boolean) {
 @Composable
 private fun PerkRow() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Perk(Icons.Outlined.PhoneAndroid, "On this phone", "Your profile never leaves it", Modifier.weight(1f))
+        Perk(Icons.Outlined.PhoneAndroid, "On this phone", "Flows and files never leave it", Modifier.weight(1f))
         Perk(Icons.Outlined.Lock, "Optional", "Nothing is locked behind it", Modifier.weight(1f))
         Perk(Icons.Outlined.Bolt, "One tap", "Sign in with Google", Modifier.weight(1f))
     }

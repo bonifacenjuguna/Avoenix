@@ -3,8 +3,8 @@ title: Your privacy rights
 summary: Rights you may have under privacy laws and how they apply to Avoenix.
 group: Privacy and data
 order: 13
-version: 1.0
-updated: 2026-11-30
+version: 1.1
+updated: 2026-12-04
 ---
 # Your privacy rights
 
@@ -12,10 +12,10 @@ Privacy laws such as the EU and UK GDPR, the California CCPA and CPRA, and simil
 
 ## How this applies to Avoenix
 
-Avoenix runs on your phone and we receive no personal data from the app. That means:
+Avoenix runs on your phone. We receive personal data from the app only if you sign in with Google (see [Account and sign-in data](/account-data)). That means:
 
 - **You already hold your data.** You can see, change, export (backups) and delete it inside Avoenix and in your files.
-- **We have nothing to look up, correct or delete** about you from the app.
+- **If you signed in, we hold a small record about you.** You can delete it in the app (Account, then Remove my record from Avoenix servers) or by emailing {{email}}, and you can ask us for a copy.
 - **We do not sell or share** personal data, and we do not use it for targeted advertising or profiling.
 
 ## If you write to us

@@ -3,8 +3,8 @@ title: Screen capture and microphone
 summary: What happens when you take screenshots, record the screen or turn on audio.
 group: Privacy and data
 order: 5
-version: 1.0
-updated: 2026-11-30
+version: 1.1
+updated: 2026-12-04
 ---
 # Screen capture and microphone
 
@@ -14,7 +14,7 @@ When you start a screenshot or recording, Android asks you to allow screen captu
 
 ## Microphone
 
-Recording with audio is optional and off unless you turn it on. When it is on, the recording includes sound from the microphone. Stop the recording to stop the audio.
+Recording sound is on by default, and Android asks for microphone permission the first time. When sound is on, the recording includes what the microphone hears, which can include sound from the phone's speaker. You can turn sound off in Capture Studio (Record sound), or deny the permission, and recordings are silent. Stop the recording to stop the audio.
 
 ## Other people
 

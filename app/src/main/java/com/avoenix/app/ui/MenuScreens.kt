@@ -256,6 +256,14 @@ private val helpTopics = listOf(
             "Scheduled screenshots only work after you have taken one, because Android asks for capture permission each session. A flow's own trigger is ignored in a schedule: it runs at the scheduled time.\n\n" +
             "You can also require charging, a battery level, Wi-Fi, or an idle phone (Android's Doze mode, usually overnight; it can delay the run a lot, and flows that tap the screen cannot run then). A run waits until these are true.\n\n" +
             "If a run fails it retries a limited number of times, then tells you. After several failed runs in a row the schedule pauses itself, and Run now lets you try again by hand. Deleting a schedule does not delete its flow."),
+    HelpTopic("analysis", Icons.Outlined.Insights, "Smart Analysis",
+        "Smart Analysis (in the menu) reads your flows, schedules and notification rules and points out problems before they bite. It only reads: it never runs, changes or switches anything on, and nothing leaves your phone.\n\n" +
+            "• Conflicts: two flows waiting for the same event (only one runs), schedules that land on the same minute, a flow that starts another by opening its app, loops, and notification rules that hide or duplicate each other.\n" +
+            "• Logic: checks that contradict an earlier check so a branch can never run, the same check twice, branches that do the same thing, and notification rules whose words can never all match.\n" +
+            "• Structure: timeouts shorter than the flow needs, screenshots right after opening an app, steps with no app open, flows that keep failing in your history.\n" +
+            "• Dependencies: a map of what starts what, missing flows or apps, engines that are off, and what would stop working if a flow were removed.\n\n" +
+            "Each finding says how sure AAI is. Certain means it is provable from your settings. Likely and Possible mean it depends on timing or on what is on screen, so treat them as a prompt to look, not as a fault. Seen in history means it already happened.\n\n" +
+            "Ignore hides a finding you have looked at; Show ignored brings it back. When you switch a flow on, Avoenix checks it first and tells you about serious problems, and you can still turn it on anyway. Copy report puts a plain-text report on the clipboard."),
     HelpTopic("notifrules", Icons.Outlined.Rule, "Notification rules",
         "A rule watches notifications from apps you approve and runs a flow when one matches words you choose, in its title or text. You build rules in the Rules tab of Notifications in the menu.\n\n" +
             "First turn on the Notification Engine in the Permission Centre and grant Notification access in Android settings. Then approve the apps you want, and write a rule. Apps you do not approve are never read. " +

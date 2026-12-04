@@ -170,14 +170,30 @@ object Core {
         }
     }
 
+    /**
+     * Whether the accessibility service is switched on. Phones store the service name in different forms (full class name,
+     * or the short ".accessibility.Name" form), so each stored entry is turned into a component and compared properly.
+     * A service that is already connected counts as on, whatever the setting string looks like.
+     */
     fun isAccessibilityEnabled(context: Context): Boolean {
+        if (accessibilityConnected.value) return true
+        val me = android.content.ComponentName(context, com.avoenix.app.accessibility.AvoenixAccessibilityService::class.java)
         val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            ?: return false
-        val splitter = TextUtils.SimpleStringSplitter(':')
-        splitter.setString(enabled)
-        val me = "${context.packageName}/com.avoenix.app.accessibility.AvoenixAccessibilityService"
-        while (splitter.hasNext()) if (splitter.next().equals(me, ignoreCase = true)) return true
-        return false
+        if (!enabled.isNullOrBlank()) {
+            val splitter = TextUtils.SimpleStringSplitter(':')
+            splitter.setString(enabled)
+            while (splitter.hasNext()) {
+                val item = splitter.next()
+                if (android.content.ComponentName.unflattenFromString(item) == me) return true
+                if (item.equals(me.flattenToString(), ignoreCase = true) || item.equals(me.flattenToShortString(), ignoreCase = true)) return true
+            }
+        }
+        // Last check: ask the system which services are running.
+        return runCatching {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+            am.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { it.resolveInfo.serviceInfo.packageName == context.packageName }
+        }.getOrDefault(false)
     }
 }
 

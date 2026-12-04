@@ -100,12 +100,12 @@ fun CaptureStudioScreen(
                 RowDivider()
                 SliderRow("Resolution", scale, 25f..100f, "${scale.toInt()}%", onFinished = { s.recordScalePercent = scale.toInt() }) { scale = it }
                 RowDivider()
-                SwitchRow("Record microphone", null, audio) { on ->
+                SwitchRow("Record sound", "Your voice and anything the speaker plays out loud. Needs microphone access.", audio) { on ->
                     if (!on) { audio = false; s.recordAudio = false }
                     else if (Permissions.microphone(ctx)) { audio = true; s.recordAudio = true }
                     else requestPerm(arrayOf(Manifest.permission.RECORD_AUDIO)) { ok ->
                         audio = ok; s.recordAudio = ok
-                        if (!ok) Toast.makeText(ctx, "Microphone denied. Recordings stay silent.", Toast.LENGTH_SHORT).show()
+                        if (!ok) Toast.makeText(ctx, "Microphone denied. Recordings will have no sound.", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
