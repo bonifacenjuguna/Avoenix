@@ -1,0 +1,27 @@
+name: Bug report
+description: Something in Avoenix did not work
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes: { label: Avoenix version, description: "Settings → About", placeholder: "0.0.1" }
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes: { label: Phone and Android version, placeholder: "Pixel 7, Android 14" }
+    validations: { required: true }
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options: [Release APK from GitHub, Built from source (debug), Google Play, Other]
+  - type: textarea
+    id: steps
+    attributes: { label: What did you do, and what happened? }
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: "Settings → share log. Passwords, tokens and emails are removed automatically, but read it before pasting."
+      render: text

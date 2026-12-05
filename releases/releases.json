@@ -1,0 +1,16 @@
+{
+  "app": "Avoenix",
+  "assetName": "Avoenix_{version}.apk",
+  "tag": "v{version}",
+  "signingSha1": "BC:78:6E:77:CB:AB:7C:36:0C:37:07:1D:AF:08:D0:33:84:1B:E4:44",
+  "releases": [
+    {
+      "version": "0.0.1",
+      "date": "2026-12-01",
+      "minAndroid": "8.0",
+      "sha256": null,
+      "size": null,
+      "summary": "First public release"
+    }
+  ]
+}
