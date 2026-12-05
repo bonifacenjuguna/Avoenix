@@ -2,6 +2,8 @@ package com.avoenix.app.core
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.avoenix.app.security.AutoLock
+import com.avoenix.app.security.Vault
 import org.json.JSONArray
 
 enum class ThemeMode(val label: String) { SYSTEM("Device default"), DARK("Dark"), AMOLED("AMOLED Black"), LIGHT("Light") }
@@ -37,6 +39,50 @@ enum class FanSpeed(val label: String, val openMs: Long, val closeMs: Long) {
 class Store(context: Context) {
     private val p: SharedPreferences =
         context.applicationContext.getSharedPreferences("avoenix", Context.MODE_PRIVATE)
+
+    init {
+        Vault.init(context.applicationContext)
+        if (encryptAtRest) migrateToEncrypted()
+    }
+
+    // ---- encryption at rest ----
+    // Flows, schedules, notification rules and run history are kept encrypted with a key that lives in the Android Keystore
+    // (see security/Vault.kt). Everything else here is a plain setting. Backups always see the readable text (rawValues / commitRaw).
+
+    /** Whether the data above is written encrypted. On by default. Reading always copes with both forms. */
+    var encryptAtRest: Boolean
+        get() = p.getBoolean("vault_on", true)
+        set(v) { p.edit().putBoolean("vault_on", v).commit(); rewriteSecureValues() }
+
+    private fun secureGet(key: String, default: String): String {
+        val raw = p.getString(key, null) ?: return default
+        return Vault.decrypt(raw, key) ?: default
+    }
+
+    private fun securePut(key: String, value: String) {
+        p.edit().putString(key, if (encryptAtRest) Vault.encrypt(value, key) else value).apply()
+    }
+
+    private fun migrateToEncrypted() {
+        if (!Vault.available()) return
+        val e = p.edit(); var any = false
+        for (k in SECURE_KEYS) {
+            val raw = p.getString(k, null) ?: continue
+            if (!com.avoenix.app.security.VaultCodec.isEncrypted(raw)) { e.putString(k, Vault.encrypt(raw, k)); any = true }
+        }
+        if (any) e.apply()
+    }
+
+    /** Re-writes every protected value in the form the current choice asks for (encrypted or readable). */
+    private fun rewriteSecureValues() {
+        val e = p.edit()
+        for (k in SECURE_KEYS) {
+            val raw = p.getString(k, null) ?: continue
+            val plain = Vault.decrypt(raw, k) ?: continue
+            e.putString(k, if (encryptAtRest) Vault.encrypt(plain, k) else plain)
+        }
+        e.apply()
+    }
 
     // ---- appearance ----
     var themeMode: ThemeMode
@@ -186,15 +232,19 @@ class Store(context: Context) {
 
     // ---- workflows ----
     fun loadWorkflows(): List<Workflow> = runCatching {
-        val arr = JSONArray(p.getString("workflows", "[]"))
+        val arr = JSONArray(secureGet("workflows", "[]"))
         (0 until arr.length()).map { arr.getJSONObject(it).toWorkflow() }
     }.getOrDefault(emptyList())
 
     fun saveWorkflows(list: List<Workflow>) =
-        p.edit().putString("workflows", JSONArray(list.map { it.toJson() }).toString()).apply()
+        securePut("workflows", JSONArray(list.map { it.toJson() }).toString())
 
     // ---- backup support: raw access, used only by the backup engine ----
-    fun rawValues(): Map<String, Any?> = p.all
+    fun rawValues(): Map<String, Any?> {
+        val m = HashMap<String, Any?>(p.all)
+        for (k in SECURE_KEYS) (m[k] as? String)?.let { m[k] = Vault.decrypt(it, k) ?: "[]" }
+        return m
+    }
 
     /** Applies removals and writes in one commit, so a restore is all-or-nothing. */
     fun commitRaw(set: Map<String, Any>, remove: Set<String>): Boolean {
@@ -202,7 +252,7 @@ class Store(context: Context) {
         remove.forEach { e.remove(it) }
         set.forEach { (k, v) ->
             when (v) {
-                is String -> e.putString(k, v)
+                is String -> e.putString(k, if (k in SECURE_KEYS && encryptAtRest) Vault.encrypt(v, k) else v)
                 is Int -> e.putInt(k, v)
                 is Float -> e.putFloat(k, v)
                 is Boolean -> e.putBoolean(k, v)
@@ -214,15 +264,15 @@ class Store(context: Context) {
 
     // ---- scheduler ----
     var schedulesJson: String
-        get() = p.getString("schedules", "[]") ?: "[]"; set(v) = p.edit().putString("schedules", v).apply()
+        get() = secureGet("schedules", "[]"); set(v) = securePut("schedules", v)
     var scheduleRunsJson: String
-        get() = p.getString("schedule_runs", "[]") ?: "[]"; set(v) = p.edit().putString("schedule_runs", v).apply()
+        get() = secureGet("schedule_runs", "[]"); set(v) = securePut("schedule_runs", v)
 
     // ---- notification rules (rules and a short trigger history; never notification text) ----
     var notifRulesJson: String
-        get() = p.getString("notif_rules", "[]") ?: "[]"; set(v) = p.edit().putString("notif_rules", v).apply()
+        get() = secureGet("notif_rules", "[]"); set(v) = securePut("notif_rules", v)
     var notifRecordsJson: String
-        get() = p.getString("notif_records", "[]") ?: "[]"; set(v) = p.edit().putString("notif_records", v).apply()
+        get() = secureGet("notif_records", "[]"); set(v) = securePut("notif_records", v)
     /** Off by default. When on, the last few notifications from approved apps are kept in memory (never saved) to help write rules. */
     var notifSamples: Boolean
         get() = p.getBoolean("notif_samples", false); set(v) = p.edit().putBoolean("notif_samples", v).apply()
@@ -239,6 +289,81 @@ class Store(context: Context) {
     var flowEditorView: Int
         get() = p.getInt("flow_editor_view", 0); set(v) = p.edit().putInt("flow_editor_view", v).apply()
 
+
+    // ---- app lock (v0.0.3). None of these are part of a backup. ----
+    var appLockEnabled: Boolean
+        get() = p.getBoolean("lock_on", false); set(v) = p.edit().putBoolean("lock_on", v).apply()
+    var autoLockSeconds: Int
+        get() = AutoLock.fromSeconds(p.getInt("lock_delay", 30)).seconds; set(v) = p.edit().putInt("lock_delay", v).apply()
+    /** Hide Avoenix in the Recents list and block screenshots of it. */
+    var secureWindow: Boolean
+        get() = p.getBoolean("lock_secure", true); set(v) = p.edit().putBoolean("lock_secure", v).apply()
+    /** Ask again before the overlay, Quick Settings tiles, widgets and shortcuts start a capture or a flow. */
+    var guardEntryPoints: Boolean
+        get() = p.getBoolean("lock_entry", true); set(v) = p.edit().putBoolean("lock_entry", v).apply()
+    var lockFailures: Int
+        get() = p.getInt("lock_fail", 0); set(v) = p.edit().putInt("lock_fail", v).apply()
+    /** Wall-clock time until which unlocking is paused after too many wrong attempts. */
+    var lockedUntil: Long
+        get() = p.getLong("lock_until", 0L); set(v) = p.edit().putLong("lock_until", v).apply()
+    /** Which sensitive actions ask again (names in security/StepUp.kt). */
+    fun stepUpOn(action: String): Boolean = p.getBoolean("su_$action", true)
+    fun setStepUp(action: String, v: Boolean) = p.edit().putBoolean("su_$action", v).apply()
+    /** The backup password, encrypted with a key that needs a fingerprint to open. "iv:ciphertext" in Base64. */
+    var savedBackupPassword: String?
+        get() = p.getString("bk_pw_bio", null)
+        set(v) = p.edit().apply { if (v == null) remove("bk_pw_bio") else putString("bk_pw_bio", v) }.apply()
+    /** Fingerprints of signers of shared flow files that the person chose to trust. */
+    var trustedSigners: Set<String>
+        get() = p.getStringSet("trusted_signers", emptySet()) ?: emptySet(); set(v) = p.edit().putStringSet("trusted_signers", v).apply()
+
+    // ---- haptics ----
+    var hapticsOn: Boolean
+        get() = p.getBoolean("haptics_on", true); set(v) = p.edit().putBoolean("haptics_on", v).apply()
+    /** 1 light, 2 medium, 3 strong. */
+    var hapticsLevel: Int
+        get() = p.getInt("haptics_level", 2).coerceIn(1, 3); set(v) = p.edit().putInt("haptics_level", v.coerceIn(1, 3)).apply()
+
+    // ---- emergency stop gestures ----
+    var stopOnShake: Boolean
+        get() = p.getBoolean("stop_shake", true); set(v) = p.edit().putBoolean("stop_shake", v).apply()
+    var stopOnVolumeKeys: Boolean
+        get() = p.getBoolean("stop_volume", true); set(v) = p.edit().putBoolean("stop_volume", v).apply()
+
+    // ---- flow history and run history (kept encrypted) ----
+    var flowHistoryJson: String
+        get() = secureGet("flow_history", "{}"); set(v) = securePut("flow_history", v)
+    var runHistoryJson: String
+        get() = secureGet("run_history", "[]"); set(v) = securePut("run_history", v)
+
+    // ---- automatic backups ----
+    var autoBackupOn: Boolean
+        get() = p.getBoolean("ab_on", false); set(v) = p.edit().putBoolean("ab_on", v).apply()
+    var autoBackupHours: Int
+        get() = p.getInt("ab_hours", 168); set(v) = p.edit().putInt("ab_hours", v).apply()
+    var autoBackupKeep: Int
+        get() = p.getInt("ab_keep", 5).coerceIn(1, 20); set(v) = p.edit().putInt("ab_keep", v.coerceIn(1, 20)).apply()
+    /** The folder the person chose for a second copy (any folder, including a cloud drive's), as a persisted document-tree address. */
+    var autoBackupFolder: String?
+        get() = p.getString("ab_folder", null)
+        set(v) = p.edit().apply { if (v == null) remove("ab_folder") else putString("ab_folder", v) }.apply()
+    /** The password for automatic backups, encrypted with the device-bound key (no fingerprint needed, because it must work in the background). */
+    var autoBackupPassword: String?
+        get() = p.getString("ab_pw", null)
+        set(v) = p.edit().apply { if (v == null) remove("ab_pw") else putString("ab_pw", v) }.apply()
+    var autoBackupLast: Long
+        get() = p.getLong("ab_last", 0L); set(v) = p.edit().putLong("ab_last", v).apply()
+    var autoBackupLastResult: String
+        get() = p.getString("ab_last_result", "") ?: ""; set(v) = p.edit().putString("ab_last_result", v.take(200)).apply()
+
+    // ---- updates (only ever checked when the person asks) ----
+    var updateLastChecked: Long
+        get() = p.getLong("upd_checked", 0L); set(v) = p.edit().putLong("upd_checked", v).apply()
+
+    // ---- tour and tips ----
+    var tourDone: Boolean
+        get() = p.getBoolean("tour_done", false); set(v) = p.edit().putBoolean("tour_done", v).apply()
+
     // ---- first run and permission alerts ----
     var onboardingDone: Boolean
         get() = p.getBoolean("onboarding_done", false); set(v) = p.edit().putBoolean("onboarding_done", v).apply()
@@ -251,6 +376,9 @@ class Store(context: Context) {
     fun markDisclosure(e: Engine) = p.edit().putBoolean("disc_${e.name}", true).apply()
 
     companion object {
+        /** Settings whose value is kept encrypted at rest. */
+        val SECURE_KEYS = listOf("workflows", "schedules", "schedule_runs", "notif_rules", "notif_records", "flow_history", "run_history")
+
         val ALL_TOOLS = listOf("screenshot", "record", "observe", "inspector", "flows", "app", "close", "lock")
         /** Lock stays off by default so adding "close" does not make the ring any bigger. Both can be switched on in Overlay Studio. */
         val DEFAULT_TOOLS = ALL_TOOLS - "lock"

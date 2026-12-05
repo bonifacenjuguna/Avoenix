@@ -100,6 +100,8 @@ internal object LogicAnalyzer {
                     else -> null
                 }
             }
+            // what a variable holds is only known while the flow runs, so the analysis cannot say how these will go
+            ConditionType.VAR_EQUALS, ConditionType.VAR_CONTAINS, ConditionType.VAR_GREATER, ConditionType.VAR_LESS -> null
         }
     }
 
@@ -118,6 +120,7 @@ internal object LogicAnalyzer {
                 else if (yes) Facts(f.exists, f.textEquals, f.textContains, k, f.notActive, p)
                 else Facts(f.exists, f.textEquals, f.textContains, f.active, f.notActive + (p to n), f.activePkg)
             }
+            ConditionType.VAR_EQUALS, ConditionType.VAR_CONTAINS, ConditionType.VAR_GREATER, ConditionType.VAR_LESS -> f
         }
     }
 

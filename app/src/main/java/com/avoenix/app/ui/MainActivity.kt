@@ -7,7 +7,7 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,8 +34,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.avoenix.app.core.*
 import com.avoenix.app.permissions.Permissions
+import com.avoenix.app.security.AppLock
+import com.avoenix.app.security.AuthLevel
+import com.avoenix.app.security.Biometrics
+import com.avoenix.app.security.LockScreen
+import com.avoenix.app.security.StepUp
+import android.view.WindowManager
 
-class MainActivity : ComponentActivity() {
+/** A FragmentActivity (a kind of ComponentActivity) because the system fingerprint / face prompt needs one. */
+class MainActivity : FragmentActivity() {
 
     private val requestedScreen = mutableStateOf<String?>(null)
     private val libraryVm: LibraryViewModel by viewModels()
@@ -44,8 +51,10 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()   // must run before super.onCreate: hands over from the launch theme to Theme.Avoenix
         super.onCreate(savedInstanceState)
         Core.init(this)
+        com.avoenix.app.backup.AutoBackupWorker.apply(this)
         com.avoenix.app.account.Accounts.init(this)
         Core.updateSystemDark(this)
+        AppLock.onCreate()
         // bring schedules back in line with the clock (after a restart, update or time-zone change), off the main thread
         Thread { runCatching { com.avoenix.app.schedule.Scheduler.replanAll(applicationContext) } }.start()
         applyBars(Core.theme.value)
@@ -54,10 +63,27 @@ class MainActivity : ComponentActivity() {
             val mode by Core.theme.collectAsStateWithLifecycle()
             SideEffect { applyBars(mode) }
             LaunchedEffect(mode) { SplashTheme.sync(this@MainActivity, mode) }   // next launch shows this theme's splash
+            val secure by AppLock.secureWindow.collectAsStateWithLifecycle()
+            // hides the app in the Recents list and blocks screenshots of it, when the person chose that
+            SideEffect { if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
             AvoenixTheme(mode) {
-                AvoenixApp(libraryVm, requestedScreen.value) { requestedScreen.value = null }
+                Box(Modifier.fillMaxSize()) {
+                    AvoenixApp(libraryVm, requestedScreen.value) { requestedScreen.value = null }
+                    val locked by AppLock.locked.collectAsStateWithLifecycle()
+                    if (locked) LockScreen()
+                }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppLock.onStart()
+    }
+
+    override fun onStop() {
+        AppLock.onStop()
+        super.onStop()
     }
 
     override fun onResume() {
@@ -109,7 +135,11 @@ enum class Dest(val title: String, val icon: ImageVector, val tab: Boolean) {
     LIBRARY("Library", Icons.Outlined.PhotoLibrary, false),
     APPS("Supported Apps", Icons.Outlined.Apps, false),
     ACCOUNT("Account", Icons.Outlined.AccountCircle, false),
-    APPEARANCE("Appearance", Icons.Outlined.Palette, false)
+    APPEARANCE("Appearance", Icons.Outlined.Palette, false),
+    SECURITY("Security and lock", Icons.Outlined.Lock, false),
+    AUTO_BACKUP("Automatic backups", Icons.Outlined.Backup, false),
+    RELIABILITY("Keep Avoenix running", Icons.Outlined.BatteryChargingFull, false),
+    UPDATES("Check for updates", Icons.Outlined.SystemUpdate, false)
 }
 
 /** Returns a function that asks for runtime permissions and reports whether all were granted. */
@@ -140,7 +170,13 @@ fun AvoenixApp(vm: LibraryViewModel, requested: String?, consumed: () -> Unit) {
 
     var helpTopic by remember { mutableStateOf<String?>(null) }
 
+    val activity = remember(ctx) { Biometrics.activityOf(ctx) }
     fun go(d: Dest) {
+        // the Library holds screenshots and recordings: ask again first if the person chose that
+        if (d == Dest.LIBRARY && activity != null && stack.last() != Dest.LIBRARY && AppLock.needsAuth(AuthLevel.STEP, StepUp.LIBRARY)) {
+            AppLock.stepUp(activity, StepUp.LIBRARY, "Open the Library of captures") { stack.add(Dest.LIBRARY) }
+            return
+        }
         if (d == Dest.HELP) helpTopic = null
         if (d.tab) returnToDrawer = false
         if (d.tab) { stack.clear(); stack.add(Dest.HOME); if (d != Dest.HOME) stack.add(d) }
@@ -195,10 +231,14 @@ fun AvoenixApp(vm: LibraryViewModel, requested: String?, consumed: () -> Unit) {
             val perms = ArrayList<String>()
             if ((e == Engine.OVERLAY || e == Engine.CAPTURE) && Build.VERSION.SDK_INT >= 33 && !Permissions.notifications(ctx)) perms += Manifest.permission.POST_NOTIFICATIONS
             if (e == Engine.CAPTURE && !Permissions.legacyWrite(ctx)) perms += Manifest.permission.WRITE_EXTERNAL_STORAGE
-            val proceed = {
+            val proceed: () -> Unit = {
                 if ((e == Engine.ACCESSIBILITY || e == Engine.CAPTURE || e == Engine.NOTIFICATION) && !Core.store.disclosureSeen(e)) disclosure = e else finishEnable(e)
             }
-            if (perms.isEmpty()) proceed() else requestPerm(perms.toTypedArray()) { proceed() }
+            // turning on the Accessibility Engine can ask for the fingerprint / screen lock again, if the person chose that
+            val gated: () -> Unit = {
+                if (e == Engine.ACCESSIBILITY && activity != null) AppLock.stepUp(activity, StepUp.ENGINE, "Turn on the Accessibility Engine", proceed) else proceed()
+            }
+            if (perms.isEmpty()) gated() else requestPerm(perms.toTypedArray()) { gated() }
         }
     }
 
@@ -251,7 +291,13 @@ fun AvoenixApp(vm: LibraryViewModel, requested: String?, consumed: () -> Unit) {
         )
     }
 
+    // the first-run tour (also replayable from Help); shown once the permission sheet is out of the way
+    var tour by remember { mutableStateOf(false) }
+    SideEffect { TourNav.show = { tour = true } }
+    LaunchedEffect(prompt) { if (!Core.store.tourDone && Core.store.onboardingDone && prompt == null) tour = true }
+
     val preview = previewUri?.let { vm.find(it) }
+    Box(Modifier.fillMaxSize()) {
     ModalNavigationDrawer(
         drawerState = drawer,
         gesturesEnabled = drawer.isOpen || (current == Dest.HOME && previewUri == null),
@@ -303,10 +349,16 @@ fun AvoenixApp(vm: LibraryViewModel, requested: String?, consumed: () -> Unit) {
                     Dest.APPS -> SupportedAppsScreen(back)
                     Dest.ACCOUNT -> AccountScreen(back)
                     Dest.APPEARANCE -> AppearanceScreen(back)
+                    Dest.SECURITY -> SecurityScreen(back)
+                    Dest.AUTO_BACKUP -> AutoBackupScreen(back)
+                    Dest.RELIABILITY -> ReliabilityScreen(back)
+                    Dest.UPDATES -> UpdatesScreen(back)
                 }
                 }
             }
         }
     }
+    }
+    if (tour) TourOverlay { tour = false; Core.store.tourDone = true }
     }
 }

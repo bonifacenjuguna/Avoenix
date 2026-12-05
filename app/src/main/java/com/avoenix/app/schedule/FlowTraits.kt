@@ -6,7 +6,8 @@ import com.avoenix.app.core.*
 object FlowTraits {
     private val UI = setOf(
         ActionType.CLICK, ActionType.SCROLL_FORWARD, ActionType.SCROLL_BACKWARD,
-        ActionType.LAUNCH_APP, ActionType.SCREENSHOT, ActionType.BACK, ActionType.HOME
+        ActionType.LAUNCH_APP, ActionType.SCREENSHOT, ActionType.BACK, ActionType.HOME,
+        ActionType.READ_TEXT, ActionType.READ_OCR
     )
 
     /** True when the flow acts on the screen (taps, scrolls, opens apps, screenshots) and so needs the phone awake and unlocked. */

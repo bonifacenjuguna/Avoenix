@@ -77,17 +77,24 @@ object EditorState { var open by mutableStateOf(false) }
 internal fun TriggerType.short() = when (this) {
     TriggerType.MANUAL -> "Manual"; TriggerType.APP_OPENED -> "App opened"
     TriggerType.ELEMENT_APPEARS -> "Element appears"; TriggerType.TEXT_DETECTED -> "Text detected"
+    TriggerType.CHARGING_STARTED -> "Charger on"; TriggerType.CHARGING_STOPPED -> "Charger off"
+    TriggerType.WIFI_CONNECTED -> "Wi-Fi on"; TriggerType.WIFI_DISCONNECTED -> "Wi-Fi off"
+    TriggerType.BLUETOOTH_CONNECTED -> "Bluetooth on"; TriggerType.BLUETOOTH_DISCONNECTED -> "Bluetooth off"
+    TriggerType.LOCATION_ARRIVE -> "Arrive at place"; TriggerType.LOCATION_LEAVE -> "Leave place"
 }
 
 internal fun ConditionType.short() = when (this) {
     ConditionType.ELEMENT_EXISTS -> "Element exists"; ConditionType.ELEMENT_MISSING -> "Element missing"
     ConditionType.TEXT_EQUALS -> "Text equals"; ConditionType.TEXT_CONTAINS -> "Text contains"; ConditionType.APP_ACTIVE -> "App is active"
+    ConditionType.VAR_EQUALS -> "Variable equals"; ConditionType.VAR_CONTAINS -> "Variable contains"
+    ConditionType.VAR_GREATER -> "Variable greater than"; ConditionType.VAR_LESS -> "Variable less than"
 }
 
 internal fun ActionType.short() = when (this) {
     ActionType.CLICK -> "Click element"; ActionType.SCROLL_FORWARD -> "Scroll forward"; ActionType.SCROLL_BACKWARD -> "Scroll back"
     ActionType.WAIT -> "Wait"; ActionType.LAUNCH_APP -> "Launch app"; ActionType.SCREENSHOT -> "Screenshot"
     ActionType.NOTIFY -> "Show message"; ActionType.BACK -> "Go back"; ActionType.HOME -> "Go home"; ActionType.STOP -> "Stop flow"
+    ActionType.SET_VAR -> "Set variable"; ActionType.READ_TEXT -> "Read text"; ActionType.READ_OCR -> "Read screen (OCR)"
 }
 
 internal fun ActionType.icon(): ImageVector = when (this) {
@@ -95,6 +102,7 @@ internal fun ActionType.icon(): ImageVector = when (this) {
     ActionType.WAIT -> Icons.Outlined.Timer; ActionType.LAUNCH_APP -> Icons.Outlined.RocketLaunch; ActionType.SCREENSHOT -> Icons.Outlined.CameraAlt
     ActionType.NOTIFY -> Icons.Outlined.ChatBubbleOutline; ActionType.BACK -> Icons.AutoMirrored.Outlined.ArrowBack
     ActionType.HOME -> Icons.Outlined.Home; ActionType.STOP -> Icons.Outlined.StopCircle
+    ActionType.SET_VAR -> Icons.Outlined.Calculate; ActionType.READ_TEXT -> Icons.Outlined.TextFields; ActionType.READ_OCR -> Icons.Outlined.FindInPage
 }
 
 internal fun nodeIcon(n: FlowNode): ImageVector = when (n.kind) {
@@ -116,7 +124,9 @@ private fun nodeSummary(n: FlowNode, w: Workflow, app: (String) -> String): Stri
     NodeKind.TRIGGER -> when (n.trigger) {
         TriggerType.MANUAL -> "Run button"
         TriggerType.APP_OPENED -> if (w.targetPackage.isBlank()) "Choose an app" else app(w.targetPackage)
-        else -> n.value.ifBlank { "Set the text" }
+        TriggerType.ELEMENT_APPEARS, TriggerType.TEXT_DETECTED -> n.value.ifBlank { "Set the text" }
+        TriggerType.LOCATION_ARRIVE, TriggerType.LOCATION_LEAVE -> Place.parse(n.value)?.let { it.name.ifBlank { "Chosen place" } } ?: "Choose a place"
+        else -> n.trigger.label
     }
     NodeKind.CONDITION -> n.condition?.let { c -> if (c.type == ConditionType.APP_ACTIVE) app(c.value.ifBlank { w.targetPackage }) else c.value.ifBlank { "Set the value" } } ?: ""
     NodeKind.ACTION -> n.step?.let { s ->
@@ -126,6 +136,7 @@ private fun nodeSummary(n: FlowNode, w: Workflow, app: (String) -> String): Stri
             ActionType.CLICK -> s.target.ifBlank { "Set the target" }
             ActionType.SCROLL_FORWARD, ActionType.SCROLL_BACKWARD -> s.target.ifBlank { "Whole screen" }
             ActionType.NOTIFY -> s.target.ifBlank { "Default message" }
+            ActionType.SET_VAR, ActionType.READ_TEXT, ActionType.READ_OCR -> s.target.ifBlank { "Set the variable" }
             else -> ""
         }
     } ?: ""
@@ -142,6 +153,9 @@ internal fun blurb(a: ActionType) = when (a) {
     ActionType.BACK -> "Press the Back button"
     ActionType.HOME -> "Press the Home button"
     ActionType.STOP -> "End the flow successfully"
+    ActionType.SET_VAR -> "Store a value, or count with {n}+1"
+    ActionType.READ_TEXT -> "Copy an element's text into a variable"
+    ActionType.READ_OCR -> "Read the words on screen into a variable"
 }
 
 internal fun blurb(c: ConditionType) = when (c) {
@@ -150,6 +164,10 @@ internal fun blurb(c: ConditionType) = when (c) {
     ConditionType.TEXT_EQUALS -> "Yes if the element's text is exactly this"
     ConditionType.TEXT_CONTAINS -> "Yes if the element's text contains this"
     ConditionType.APP_ACTIVE -> "Yes if the app is in front"
+    ConditionType.VAR_EQUALS -> "Yes if a variable equals a value"
+    ConditionType.VAR_CONTAINS -> "Yes if a variable contains a text"
+    ConditionType.VAR_GREATER -> "Yes if a variable is a bigger number"
+    ConditionType.VAR_LESS -> "Yes if a variable is a smaller number"
 }
 
 // ---------------------------------------------------------------- geometry helpers (content units are dp)
@@ -224,7 +242,7 @@ fun FlowEditor(initial: Workflow, onClose: () -> Unit) {
         val t = graph.trigger()
         return meta.copy(
             trigger = t?.trigger ?: TriggerType.MANUAL,
-            triggerValue = if (t != null && (t.trigger == TriggerType.TEXT_DETECTED || t.trigger == TriggerType.ELEMENT_APPEARS)) t.value else "",
+            triggerValue = if (t != null && (t.trigger == TriggerType.TEXT_DETECTED || t.trigger == TriggerType.ELEMENT_APPEARS || t.trigger == TriggerType.LOCATION_ARRIVE || t.trigger == TriggerType.LOCATION_LEAVE)) t.value else "",
             steps = emptyList(), branches = emptyList(), graph = graph, schema = 2
         )
     }

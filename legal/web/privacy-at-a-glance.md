@@ -3,8 +3,8 @@ title: Privacy at a glance
 summary: The whole privacy story on one page, with a link to the full detail behind every answer.
 group: Start here
 order: 2
-version: 1.1
-updated: 2026-12-04
+version: 1.2
+updated: 2026-12-05
 ---
 # Privacy at a glance
 
@@ -19,7 +19,9 @@ updated: 2026-12-04
 |---|---|---|
 | Does Avoenix send my data to you? | Not your flows, files or screen. Only if you sign in with Google, a small record (name, email, install ID, phone model, versions, country). | [Privacy Policy](/privacy) |
 | Are there ads, analytics or crash reports? | No advertising, analytics or uploading crash reporter. | [Third-party services](/third-party-services) |
-| When does it use the internet? | Only for optional Google sign-in and its small server record. | [Google Sign-In](/google-signin) |
+| When does it use the internet? | Only for optional Google sign-in and its small server record, and when you tap *Check for updates*. | [Privacy Policy](/privacy) |
+| Is my data protected on the phone? | Flows, schedules and rules are stored encrypted. You can also lock the app with your fingerprint, face or screen lock, and mark flows Protected. | [Security](/security) |
+| Does it use my location? | Only if you set a place trigger. The position is compared on the phone and dropped, never stored or sent. | [Permissions explained](/permissions) |
 | Can it read my passwords? | No. Password fields are never read. | [Accessibility service disclosure](/accessibility-disclosure) |
 | Which notifications can it read? | Only from apps you approve, only to match your rules. The text is dropped. | [Notification access](/notification-access) |
 | Can it record me in secret? | No. Android shows its own prompt and Avoenix shows a notice while recording. | [Screen capture and microphone](/screen-capture-and-audio) |
@@ -39,7 +41,7 @@ The full table, with how long each item stays, is in [Data Avoenix handles](/dat
 
 ## What is never collected
 
-Passwords, one-time codes from password fields, contacts, location, advertising ID, email address, phone number, analytics and crash reports.
+Passwords, one-time codes from password fields, contacts, your stored location, advertising ID, email address, phone number, analytics and crash reports.
 
 ## Three things we ask of you
 

@@ -26,7 +26,7 @@ object AvxCodec {
     const val MAX_ENTRIES = 2000
     const val MAX_FLOWS = 1000
 
-    private val ENTRY_NAME = Regex("^(manifest\\.json|settings/settings\\.json|workflows/[0-9]{3,5}\\.json)$")
+    private val ENTRY_NAME = Regex("^(manifest\\.json|settings/settings\\.json|workflows/[0-9]{3,5}\\.json|signature\\.json)$")
     private val HEX64 = Regex("^[0-9a-f]{64}$")
 
     fun sha256(bytes: ByteArray): String =
@@ -34,7 +34,10 @@ object AvxCodec {
 
     // ------------------------------------------------------------------ writing
 
-    fun build(content: BackupContent, appVersion: String, now: Long): ByteArray {
+    /** Signs a manifest (see [FlowSignature]); the signature goes in its own entry and is not listed in the manifest. */
+    fun interface Signer { fun sign(manifest: ByteArray): ByteArray }
+
+    fun build(content: BackupContent, appVersion: String, now: Long, signer: Signer? = null): ByteArray {
         val files = LinkedHashMap<String, ByteArray>()
         content.flows.forEachIndexed { i, json -> files["workflows/%03d.json".format(i + 1)] = json.toByteArray(Charsets.UTF_8) }
         if (content.settings.isNotEmpty()) files["settings/settings.json"] = SettingsSchema.toJson(content.settings).toByteArray(Charsets.UTF_8)
@@ -61,8 +64,10 @@ object AvxCodec {
                 zip.putNextEntry(ZipEntry(name).apply { time = now })
                 zip.write(data); zip.closeEntry()
             }
-            put("manifest.json", manifest.toString(2).toByteArray(Charsets.UTF_8))
+            val manifestBytes = manifest.toString(2).toByteArray(Charsets.UTF_8)
+            put("manifest.json", manifestBytes)
             files.forEach { (n, d) -> put(n, d) }
+            if (signer != null) put(FlowSignature.ENTRY, signer.sign(manifestBytes))
         }
         return out.toByteArray()
     }
@@ -87,7 +92,7 @@ object AvxCodec {
             if (data.size.toLong() != info.size || sha256(data) != info.sha256)
                 throw BackupException(BackupException.Code.CORRUPTED, "The backup is damaged: $name does not match its checksum.")
         }
-        entries.keys.filter { it != "manifest.json" && it !in manifest.files }.firstOrNull()?.let {
+        entries.keys.filter { it != "manifest.json" && it != FlowSignature.ENTRY && it !in manifest.files }.firstOrNull()?.let {
             throw BackupException(BackupException.Code.CORRUPTED, "The backup contains a file that is not listed in its manifest: $it.")
         }
 
@@ -111,7 +116,8 @@ object AvxCodec {
             val p = try { SettingsSchema.fromJson(String(it, Charsets.UTF_8)) } catch (e: Exception) { throw BackupException(BackupException.Code.INVALID, "The settings in this backup are not valid.") }
             settings = p.values; warnings = p.warnings
         }
-        return ParsedBackup(manifest, flows, settings, warnings)
+        val signature = entries[FlowSignature.ENTRY]?.let { FlowSignature.verify(it, manifestBytes) }
+        return ParsedBackup(manifest, flows, settings, warnings, signature)
     }
 
     /** Streams the ZIP with hard limits. Names are checked against a fixed list of shapes before anything is kept. */
@@ -164,7 +170,7 @@ object AvxCodec {
         val filesObj = o.optJSONObject("files") ?: throw BackupException(BackupException.Code.INVALID, "The backup has no file list.")
         val files = LinkedHashMap<String, FileInfo>()
         for (name in filesObj.keys().asSequence().toList()) {
-            if (!ENTRY_NAME.matches(name) || name == "manifest.json") throw BackupException(BackupException.Code.UNSAFE, "The backup lists a file name that is not allowed.")
+            if (!ENTRY_NAME.matches(name) || name == "manifest.json" || name == FlowSignature.ENTRY) throw BackupException(BackupException.Code.UNSAFE, "The backup lists a file name that is not allowed.")
             val f = filesObj.optJSONObject(name) ?: throw BackupException(BackupException.Code.INVALID, "The backup has a malformed file list.")
             val size = f.optLong("size", -1L); val hash = f.optString("sha256")
             if (size < 0 || size > MAX_ENTRY_BYTES || !HEX64.matches(hash)) throw BackupException(BackupException.Code.INVALID, "The backup has a malformed file list.")

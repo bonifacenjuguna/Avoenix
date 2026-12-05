@@ -52,11 +52,23 @@ data class Observation(
 
 // ---------- Automation model ----------
 
-enum class TriggerType(val label: String) {
+/**
+ * What starts a flow. [system] triggers come from the phone itself (charger, Wi-Fi, Bluetooth, a place) and do not need the
+ * accessibility service to notice them; the flow's own steps still may.
+ */
+enum class TriggerType(val label: String, val system: Boolean = false) {
     MANUAL("Manual (run button)"),
     APP_OPENED("Selected app becomes active"),
     ELEMENT_APPEARS("Element appears"),
-    TEXT_DETECTED("Text detected")
+    TEXT_DETECTED("Text detected"),
+    CHARGING_STARTED("Charger connected", true),
+    CHARGING_STOPPED("Charger disconnected", true),
+    WIFI_CONNECTED("Wi-Fi connects", true),
+    WIFI_DISCONNECTED("Wi-Fi disconnects", true),
+    BLUETOOTH_CONNECTED("Bluetooth device connects", true),
+    BLUETOOTH_DISCONNECTED("Bluetooth device disconnects", true),
+    LOCATION_ARRIVE("I arrive at a place", true),
+    LOCATION_LEAVE("I leave a place", true)
 }
 
 enum class ConditionType(val label: String) {
@@ -64,7 +76,12 @@ enum class ConditionType(val label: String) {
     ELEMENT_MISSING("Element does not exist"),
     TEXT_EQUALS("Text equals"),
     TEXT_CONTAINS("Text contains"),
-    APP_ACTIVE("Target app is active")
+    APP_ACTIVE("Target app is active"),
+    /** The four below look at variables, not at the screen. The value is "name=expected". */
+    VAR_EQUALS("Variable equals"),
+    VAR_CONTAINS("Variable contains"),
+    VAR_GREATER("Variable is greater than"),
+    VAR_LESS("Variable is less than")
 }
 
 enum class ActionType(val label: String) {
@@ -77,7 +94,13 @@ enum class ActionType(val label: String) {
     NOTIFY("Show message"),
     BACK("Press Back"),
     HOME("Press Home"),
-    STOP("Stop flow")
+    STOP("Stop flow"),
+    /** Target is "name=value". The value may use {other} variables and one simple sum such as {n}+1. */
+    SET_VAR("Set variable"),
+    /** Target is "name=label or id of the element"; its text goes into the variable. */
+    READ_TEXT("Read element text into variable"),
+    /** Target is "name"; the text found on the screen (text recognition on the phone) goes into the variable. */
+    READ_OCR("Read screen text (OCR) into variable")
 }
 
 /** What to do when the previous step failed or no branch matched. */
@@ -118,19 +141,27 @@ data class Workflow(
     /** When the flow was first saved. 0 means unknown (flows saved before dates were kept). */
     val createdAt: Long = 0L,
     /** When the flow's content last changed. Switching it on or off does not count. 0 means unknown. */
-    val modifiedAt: Long = 0L
+    val modifiedAt: Long = 0L,
+    /** Protected: editing it or running it by hand asks for the fingerprint or screen lock first. */
+    val guarded: Boolean = false,
+    /** Starred: listed first, on the home-screen widget and as an app shortcut. */
+    val favorite: Boolean = false
 ) {
     fun allSteps(): List<Step> = graph?.nodes?.mapNotNull { it.step } ?: (steps + branches.flatMap { it.steps })
     fun hasConditions(): Boolean = graph?.nodes?.any { it.kind == NodeKind.CONDITION } ?: branches.isNotEmpty()
     fun hasContent(): Boolean = graph?.nodes?.any { it.kind != NodeKind.TRIGGER } ?: (steps.isNotEmpty() || branches.isNotEmpty())
 }
 
+/** How one step of a run went: 1 done, 2 failed, 3 skipped (the same codes as the canvas colours). Never holds variable values or read text. */
+data class StepResult(val label: String, val result: Int, val ms: Long)
+
 data class RunRecord(
     val time: Long,
     val workflowName: String,
     val success: Boolean,
     val detail: String,
-    val workflowId: String = ""
+    val workflowId: String = "",
+    val steps: List<StepResult> = emptyList()
 )
 
 // ---------- JSON helpers ----------
@@ -160,6 +191,7 @@ fun Workflow.toJson(): JSONObject = JSONObject()
     .put("schema", schema).put("folder", folder).put("tags", JSONArray(tags))
     .apply { graph?.let { put("graph", it.toJson()) } }
     .apply { if (createdAt > 0) put("created", createdAt); if (modifiedAt > 0) put("modified", modifiedAt) }
+    .apply { if (guarded) put("grd", true); if (favorite) put("fav", true) }
 
 fun JSONObject.toWorkflow(): Workflow {
     val steps = getJSONArray("steps").let { a -> (0 until a.length()).map { a.getJSONObject(it).toStep() } }
@@ -179,6 +211,7 @@ fun JSONObject.toWorkflow(): Workflow {
         optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
         optJSONObject("graph")?.let { runCatching { FlowGraph.fromJson(it) }.getOrNull() },
         optInt("schema", 1),
-        optLong("created", 0L), optLong("modified", 0L)
+        optLong("created", 0L), optLong("modified", 0L),
+        optBoolean("grd", false), optBoolean("fav", false)
     )
 }

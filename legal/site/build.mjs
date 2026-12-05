@@ -69,7 +69,7 @@ const PATHS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n] || ''}</svg>`;
-const LOGO = '<svg class="logo" viewBox="0 0 88.74 100" aria-hidden="true"><path fill="currentColor" d="M12.89,68.3 L38.79,22 L58.98,56.66 L65.47,46.61 L38.79,0 L0,68.3 Z M48.63,100 L88.74,39.3 L73.93,39.4 L48.21,79.83 L34.6,57.65 L21.59,57.63 Z M24.91,53.04 L31.02,42.65 L46.12,42.65 L52.16,53.04 Z"/></svg>';
+const LOGO = '<svg class="logo" viewBox="0 0 119.26 100" aria-hidden="true"><defs><linearGradient id="avlg" gradientUnits="userSpaceOnUse" x1="-8.25" y1="33.08" x2="127.51" y2="66.92"><stop offset="0.0" style="stop-color:var(--lg0)"/><stop offset="0.34" style="stop-color:var(--lg1)"/><stop offset="0.62" style="stop-color:var(--lg2)"/><stop offset="1.0" style="stop-color:var(--lg3)"/></linearGradient></defs><path fill="url(#avlg)" fill-rule="evenodd" d="M54.82,0 L27.47,40.07 L0,78.6 L16.17,78.6 L32.58,55.05 L65.99,100 L119.26,38.41 L101.31,38.53 L91.44,51.13 L74.08,27.71 Z M49.35,54.7 L76.1,54.58 L81.93,62.43 L67.9,79.31 Z M42.21,40.67 L54.7,22.47 L67.3,40.78 Z"/></svg>';
 
 // ---------- tiny markdown ----------
 function inline(text, links) {

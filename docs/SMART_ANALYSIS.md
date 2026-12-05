@@ -17,6 +17,12 @@ Nothing is sent anywhere.
 Shared code touched: `schedule/FlowTraits.kt` (moved out of `AndroidSchedulePorts.kt` so the engine can use it), `core/Store.kt` (`aaiIgnored`),
 `ui/MainActivity.kt` (`Dest.ANALYSIS`), `ui/DrawerContent.kt`, `ui/Search.kt`, `ui/MenuScreens.kt` (help topic).
 
+## Variables, new triggers and new steps (v0.0.3)
+
+Variable conditions (*equals / contains / greater / less*) depend on what a variable holds while a flow runs, which AAI cannot know, so it treats them as undecidable: it neither
+flags them as contradictions nor assumes either path. The three variable steps change nothing shared and are ignored by the conflict checks. Triggers from the phone (charger, Wi-Fi, Bluetooth,
+places) count as "starts by itself" but nothing a flow does can produce them, so they never create a start-each-other loop. Details: [`FLOWS_TRIGGERS_VARIABLES.md`](FLOWS_TRIGGERS_VARIABLES.md).
+
 ## How it works
 
 ```

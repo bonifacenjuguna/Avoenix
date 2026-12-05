@@ -11,6 +11,8 @@
 //   sync      Regenerates README regions, releases/SHA256SUMS, releases/latest.json and legal/release.json from releases.json.
 //   notes <version> [--body-file f]   Prints the GitHub release body: your notes (or the CHANGELOG entry) + a generated verify block.
 //   check     Fails if any generated file is stale, the newest version has no CHANGELOG entry or disagrees with build.gradle.kts.
+//             A version in build.gradle.kts that is newer than the newest release is accepted as a pending release when its
+//             CHANGELOG entry exists (the APK is only recorded after it is published); undocumented or older versions are refused.
 //   verify    Compares releases.json with the real GitHub releases (needs `gh`): same files, sizes and SHA-256, nothing unrecorded.
 import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -140,14 +142,11 @@ function check() {
     if (r.sha256 && !L.isHex64(r.sha256)) problems.push(`v${r.version}: sha256 is not 64 hex characters`);
     if (r.sha256 && !(r.size > 0)) problems.push(`v${r.version}: has a checksum but no size`);
   }
-  if (!new RegExp(`^## \\[${newest.version.replace(/\./g, '\\.')}\\]`, 'm').test(readOr(P.changelog))) problems.push(`CHANGELOG.md has no "## [${newest.version}]" entry`);
-  const g = readOr(P.gradle);
-  const gv = g.match(/versionName\s*=\s*"([^"]+)"/)?.[1], gc = parseInt(g.match(/versionCode\s*=\s*(\d+)/)?.[1], 10);
-  if (g && gv !== newest.version) problems.push(`app/build.gradle.kts versionName is ${gv}, but the newest release is ${newest.version}`);
-  if (g && newest.versionCode !== undefined && gc !== newest.versionCode) problems.push(`app/build.gradle.kts versionCode is ${gc}, but the published APK has ${newest.versionCode}`);
+  const v = L.versionProblems(db, readOr(P.changelog), readOr(P.gradle)); // a documented upcoming release is fine; see lib.mjs
+  problems.push(...v.problems);
   if (problems.length) { problems.forEach((p) => console.error('- ' + p)); process.exit(1); }
   const pub = L.latestPublished(db);
-  console.log(`ok: ${pub ? `v${pub.version} is the published release` : 'no APK published yet'}; README, SHA256SUMS, latest.json and the website data match releases.json` + (pub && pub.version !== newest.version ? `; v${newest.version} is pending` : ''));
+  console.log(`ok: ${pub ? `v${pub.version} is the published release` : 'no APK published yet'}; README, SHA256SUMS, latest.json and the website data match releases.json` + (v.pending ? `; v${v.pending} is documented and pending (APK not published yet)` : pub && pub.version !== newest.version ? `; v${newest.version} is pending` : ''));
 }
 
 // ---------- verify against GitHub ----------

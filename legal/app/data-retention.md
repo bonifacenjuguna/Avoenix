@@ -3,8 +3,8 @@ title: Retention and deletion
 summary: How long each kind of data stays and how to delete it yourself.
 group: Privacy and data
 order: 10
-version: 1.0
-updated: 2026-11-30
+version: 1.1
+updated: 2026-12-05
 ---
 # Retention and deletion
 
@@ -14,7 +14,10 @@ updated: 2026-11-30
 - **Notification text:** not kept at all.
 - **Flows, schedules, rules, settings:** until you delete them or uninstall.
 - **Screenshots and recordings:** until you delete them. They survive uninstall.
-- **Backups:** until you delete the file.
+- **Flow run history** (with each step's result): the newest 100 runs, until you clear it. **Flow version history:** the newest 10 versions of each flow, deleted with the flow.
+- **Backups:** until you delete the file. **Automatic backups:** the newest 3, 5 or 10 as you choose; the app's own copies are removed when you uninstall, copies in a folder you picked stay until you delete them.
+- **Update check:** a downloaded update is kept in the app's cache until the next check or download.
+- **Saved passwords** (backup and automatic backup): until you remove them.
 - **Local profile:** until you uninstall or clear storage.
 
 ## How to delete

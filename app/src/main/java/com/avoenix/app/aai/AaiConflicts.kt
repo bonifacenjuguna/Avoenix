@@ -42,7 +42,7 @@ internal object EventLinks {
                         val matches = when (b.trigger) {
                             TriggerType.APP_OPENED -> ev.kind == ProducedEvent.Kind.APP_OPENED
                             TriggerType.TEXT_DETECTED, TriggerType.ELEMENT_APPEARS -> ev.kind == ProducedEvent.Kind.UI_ACTIVITY && b.triggerValue.isNotBlank()
-                            TriggerType.MANUAL -> false
+                            else -> false   // manual, and the phone's own events (nothing a flow does produces those)
                         }
                         if (!matches) continue
                         out += EventLink(a, b, ev.certainty, "${Catalog.describe(step, a, ctx.appName)} (${ev.via})", after)

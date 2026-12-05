@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.graphics.Rect
+import android.os.SystemClock
+import android.view.KeyEvent
 import com.avoenix.app.core.*
 
 /**
@@ -29,6 +31,25 @@ class AvoenixAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {}
+
+    private val chord = VolumeChord()
+
+    /**
+     * The volume-keys emergency stop: pressing both volume keys together stops a running flow. Only while a flow is running and only if the
+     * person left this on in Settings; at any other time every key goes straight through untouched, and key presses are never stored.
+     */
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false
+        if (!Core.store.stopOnVolumeKeys || Core.activeWorkflowId.value == null) return false
+        val both = chord.onKey(code == KeyEvent.KEYCODE_VOLUME_UP, event.action == KeyEvent.ACTION_DOWN, SystemClock.elapsedRealtime())
+        if (both) {
+            Core.log(Engine.ACCESSIBILITY, "Both volume keys pressed: stopping the flow", Severity.WARNING)
+            Core.emit(CoreEvent.EmergencyStop)
+            return true
+        }
+        return false
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return

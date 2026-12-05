@@ -47,7 +47,11 @@ private val pages = listOf(
     PageEntry(Dest.LEGAL, "Terms and policies", "Terms, privacy, licences and permission disclosures", "terms policy policies privacy legal licence license licences licenses open source agreement conditions disclosure accessibility children cookies"),
     PageEntry(Dest.SETTINGS, "Settings", "Account, appearance, apps, privacy, backup and help", "settings account appearance theme supported apps privacy backup help about"),
     PageEntry(Dest.ACCOUNT, "Account", "Profile, sign-in methods, sign out", "account profile sign in sign out login google link unlink display name avatar picture id uuid"),
-    PageEntry(Dest.APPEARANCE, "Appearance", "Device default, dark, AMOLED black or light", "appearance theme dark light amoled black device default colour")
+    PageEntry(Dest.APPEARANCE, "Appearance", "Device default, dark, AMOLED black or light, haptics", "appearance theme dark light amoled black device default colour haptic haptics vibration vibrate feedback"),
+    PageEntry(Dest.SECURITY, "Security and lock", "Fingerprint or screen lock, encryption, emergency stop", "security lock biometric fingerprint face pin screen lock encrypt encryption recents screenshot protect protected emergency stop shake volume"),
+    PageEntry(Dest.AUTO_BACKUP, "Automatic backups", "Back up on a schedule, copy to a folder", "automatic auto backup schedule folder cloud drive password keep"),
+    PageEntry(Dest.RELIABILITY, "Keep Avoenix running", "Battery settings so flows are not cut off", "battery optimisation optimization background restricted autostart doze keep running killed stops"),
+    PageEntry(Dest.UPDATES, "Check for updates", "Find, verify and install a new version", "update upgrade version new release download install check sha256 verify")
 )
 
 private val settingsHits = listOf(

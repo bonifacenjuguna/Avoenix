@@ -10,14 +10,60 @@ then publish a GitHub release with the APK attached. The README, checksums and w
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-05
+
+A lock for the app, encrypted storage, much more capable flows, safer sharing and backups, haptics and a new logo.
+
 ### Added
-- **Automatic release pages** — publishing a GitHub release with the APK attached now updates the README, `releases/SHA256SUMS`,
-  `releases/latest.json` and the website's *Download and verify* page by itself. The SHA-256 is calculated from the real uploaded file; the
-  package, version, SDK levels and permissions are read from inside it; the signing certificate is checked against the Avoenix release key,
-  and a wrong or unsigned file is refused before anything is written. The release notes get a *Verify this download* block and an `.sha256` file.
-- **README app info** — version, size, Android requirement, package, version code, signing certificate and the full list of permissions the
-  published APK declares, plus download-count badges and copy-paste commands that download and verify in one step.
-- **Release audit** — a weekly check that the README matches what GitHub actually serves.
+- **Avoenix lock** — Settings → *Security and lock*. Opens the app only after your fingerprint, face or screen lock (the system prompt,
+  so Avoenix never sees your biometrics). Choose when it locks again (immediately, 30 seconds, 1, 5 or 15 minutes), hide Avoenix in the
+  Recents list and block screenshots of it, and after five wrong tries in a row unlocking pauses for a growing time (30 seconds up to 15 minutes).
+  The lock covers the app only: schedules, notification rules and triggers keep running while it is locked.
+- **Ask again before sensitive actions** — restoring or importing a backup, making or sharing a backup, sharing a flow, turning on the
+  Accessibility Engine, opening the Library, and signing out or removing your record each ask again, and you choose which ones.
+- **Guarded entry points** — the floating overlay, Quick Settings tiles, home-screen widget and app shortcuts ask first before they start a capture or a flow.
+- **Protected flows** — mark a flow *Protected* and editing it, running it by hand, switching it on and deleting it ask for your fingerprint or screen lock
+  (this works even if the Avoenix lock is off). Flows that start by themselves keep running once you have switched them on.
+- **Encryption on this device** — flows, schedules, notification rules and run history are stored encrypted with a key that lives in the Android Keystore.
+  Existing data is encrypted the first time v0.0.3 starts. Backups are unchanged and stay readable by Avoenix.
+- **Backup password with your fingerprint** — save the backup password behind a fingerprint or face check, then restore or back up with one touch.
+  The key is dropped by Android if fingerprints are added or removed.
+- **Automatic backups** — daily, weekly or every 30 days, keeping the newest 3, 5 or 10, checked by reading each backup back. Optionally copy each one
+  to a folder you choose (including a cloud-drive folder); a copy outside the app is only made when it is password-protected.
+- **Share a flow, signed** — a flow's menu has *Share…*. The `.avx` file holds that flow only and is signed with a key that never leaves your phone.
+  Importing shows who signed it (and whether the signature still matches), lets you trust a signer, and shows a plain-words **safety review** of what the flow does.
+- **More triggers** — start a flow when the charger is connected or disconnected, Wi-Fi connects or disconnects, a Bluetooth device connects or disconnects,
+  or you arrive at or leave a place. Nothing is read from the connection beyond "it connected"; a place is compared with your location on the phone.
+- **Variables and conditions** — *Set variable* (with `{name}` in text and simple sums such as `{n}+1`), *Read an element's text* and *Read the words on screen*
+  (text recognition on the phone) into a variable, and four new conditions: equals, contains, greater than, less than. `{time}`, `{date}` and `{app}` are always available.
+- **Version history** — every flow keeps its last ten versions; restore one from the flow's menu (a restore can be undone, too).
+- **Starred flows** — star a flow to list it first, filter by *Starred*, show it on the new **home-screen widget** (up to three) and in the Avoenix icon's long-press menu (up to four).
+- **Emergency stop** — shake the phone firmly, or press both volume keys, to stop a running flow at once. Each can be switched off.
+- **Run history with every step** — the *Flow runs* tab is now kept (encrypted) across restarts; tap a run to see each step, its result and how long it took, and share
+  the history as text with the flow names hidden or shown. Nothing read from the screen is ever stored.
+- **Haptic feedback** — a small vibration for switches, finished and failed flows, captures, recordings, unlocks and the emergency stop. One switch in
+  *Appearance* turns all of it off, with a light, medium or strong setting.
+- **First-run tour** and a **battery helper** (*Keep Avoenix running*) that shows whether Android is restricting Avoenix and takes you to the right setting.
+- **Check for updates** — only when you tap it. The download must come from this project's GitHub releases, match the SHA-256 in `releases/latest.json`, be the
+  Avoenix package at the listed version and be signed with the same certificate as your installed app before the installer is offered.
+- **Release pipeline** — publishing a GitHub release with the APK attached now updates the README, `releases/SHA256SUMS`, `releases/latest.json` and the
+  website's *Download and verify* page by itself. The SHA-256 is calculated from the real uploaded file; the package, version, SDK levels and permissions
+  are read from inside it; the signing certificate is checked against the Avoenix release key, and a wrong or unsigned file is refused before anything is written.
+  The release notes get a *Verify this download* block and an `.sha256` file. The README shows the published APK's details, and a weekly audit checks that it matches what GitHub serves.
+
+### Changed
+- **New logo** — a new mark and colours (yellow to red) everywhere: launcher and themed icons, splash screen, notification icon, About screen, widget, website
+  header and icons, README banner and the files in `branding/`. The website icons sit on a dark tile so they stand out on light and dark browser tabs.
+  The old logo files were removed. See [`branding/README.md`](branding/README.md).
+- Smart Analysis understands the new triggers, actions and conditions. It cannot predict what a variable will hold, so it does not guess.
+- The accessibility service can now read the screen picture (for *Read the words on screen*) and see the volume keys (for the emergency stop).
+  Both only act in the apps you selected / while a flow is running.
+- The permission list grew; see [`legal/app/permissions.md`](legal/app/permissions.md). Every new permission is requested only when you use the feature that needs it, except the
+  ones Android grants automatically (vibration, network state, biometrics).
+
+### Security
+- Stored flows, schedules, rules and history are encrypted at rest (above). The backup password and the automatic-backup password are never stored readable.
+- Updates are verified four ways before installation (above) and never happen in the background.
 
 ### Fixed
 - The *Download and verify* page named the file `Avoenix_0.0.2.apk` (the real name has a `v`) and went stale with every release.

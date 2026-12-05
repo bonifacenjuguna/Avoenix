@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,6 +18,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.avoenix.app.aai.AaiFinding
 import com.avoenix.app.aai.AaiService
 import com.avoenix.app.automation.AutomationEngine
+import com.avoenix.app.backup.BackupManager
+import com.avoenix.app.backup.FlowSigner
+import com.avoenix.app.security.AppLock
+import com.avoenix.app.security.Biometrics
+import com.avoenix.app.security.StepUp
 import com.avoenix.app.core.*
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -38,7 +44,7 @@ fun <T> DropdownField(label: String, options: List<T>, selected: T, name: (T) ->
     }
 }
 
-private enum class FlowDialog { RENAME, FOLDER, TAGS, INFO, DELETE }
+private enum class FlowDialog { RENAME, FOLDER, TAGS, INFO, DELETE, HISTORY, SHARE }
 
 /** Starts with no name: the editor suggests "Flow N" and saves that unless the person types their own. */
 private fun newFlow() = Workflow(UUID.randomUUID().toString(), "")
@@ -73,7 +79,18 @@ fun AutomationStudioScreen() {
     var tagFilter by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<Pair<FlowDialog, Workflow>?>(null) }
     var templateMenu by remember { mutableStateOf(false) }
+    var onlyStarred by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val activity = remember(ctx) { Biometrics.activityOf(ctx) }
+    // a Protected flow asks for the fingerprint / face / screen lock before it is opened, run, switched on or deleted
+    fun gate(w: Workflow, reason: String, block: () -> Unit) { if (w.guarded && activity != null) AppLock.guardFlow(activity, reason, block) else block() }
+    fun share(w: Workflow, who: String) {
+        val go = {
+            try { ctx.startActivity(BackupManager.share(ctx, BackupManager.createFlowShare(ctx, w.id, who))) }
+            catch (e: Exception) { Toast.makeText(ctx, "Could not share: ${e.message}", Toast.LENGTH_LONG).show() }
+        }
+        if (activity != null) AppLock.stepUp(activity, StepUp.SHARE, "Share \"${w.name}\"", go) else go()
+    }
     // Smart Analysis looks a flow over before it is switched on; this holds the flow and what it found while the person decides.
     var review by remember { mutableStateOf<Pair<Workflow, List<AaiFinding>>?>(null) }
 
@@ -85,7 +102,8 @@ fun AutomationStudioScreen() {
 
     val q = query.trim()
     val shown = flows.filter { f ->
-        (folderFilter == null || f.folder == folderFilter) &&
+        (!onlyStarred || f.favorite) &&
+            (folderFilter == null || f.folder == folderFilter) &&
             (tagFilter == null || tagFilter in f.tags) &&
             (q.isEmpty() || f.name.contains(q, true) || f.description.contains(q, true) || f.folder.contains(q, true) || f.tags.any { it.contains(q, true) })
     }
@@ -122,9 +140,11 @@ fun AutomationStudioScreen() {
                     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } },
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
                 )
-                if (folders.isNotEmpty() || tags.isNotEmpty()) {
+                if (folders.isNotEmpty() || tags.isNotEmpty() || flows.any { it.favorite }) {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(folderFilter == null && tagFilter == null, { folderFilter = null; tagFilter = null }, { Text("All") })
+                        FilterChip(folderFilter == null && tagFilter == null && !onlyStarred, { folderFilter = null; tagFilter = null; onlyStarred = false }, { Text("All") })
+                        if (flows.any { it.favorite }) FilterChip(onlyStarred, { onlyStarred = !onlyStarred }, { Text("Starred") },
+                            leadingIcon = { Icon(Icons.Filled.Star, null, Modifier.size(16.dp)) })
                         folders.forEach { f ->
                             FilterChip(folderFilter == f, { folderFilter = if (folderFilter == f) null else f }, { Text(f) },
                                 leadingIcon = { Icon(Icons.Outlined.Folder, null, Modifier.size(16.dp)) })
@@ -141,7 +161,7 @@ fun AutomationStudioScreen() {
                     "Start from a template or build your own.",
                     "Create a flow", onAction = { editing = newFlow() })
             } else if (shown.isEmpty()) {
-                EmptyState(Icons.Outlined.SearchOff, "No matching flows", "Nothing matches your search or filter.", "Clear", onAction = { query = ""; folderFilter = null; tagFilter = null })
+                EmptyState(Icons.Outlined.SearchOff, "No matching flows", "Nothing matches your search or filter.", "Clear", onAction = { query = ""; folderFilter = null; tagFilter = null; onlyStarred = false })
             }
 
             val groups = shown.groupBy { it.folder }.toSortedMap(compareBy<String> { it.isEmpty() }.thenBy { it })
@@ -153,7 +173,7 @@ fun AutomationStudioScreen() {
                         Text(folder.ifEmpty { "No folder" }.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                list.forEach { w ->
+                list.sortedByDescending { it.favorite }.forEach { w ->
                     val last = runs.firstOrNull { it.workflowId == w.id }
                     val size = w.graph?.nodes?.count { it.kind != NodeKind.TRIGGER } ?: (w.steps.size + w.branches.sumOf { it.steps.size })
                     var menu by remember(w.id) { mutableStateOf(false) }
@@ -161,10 +181,10 @@ fun AutomationStudioScreen() {
                         ListRow(
                             w.name,
                             w.trigger.short() + " · $size ${if (size == 1) "node" else "nodes"}" +
-                                (last?.let { " · last run " + if (it.success) "ok" else "failed" } ?: "") + if (active == w.id) " · running" else "",
+                                (last?.let { " · last run " + if (it.success) "ok" else "failed" } ?: "") + (if (active == w.id) " · running" else "") + (if (w.guarded) " · protected" else ""),
                             trailing = {
                                 AvSwitch(checked = w.enabled, onCheckedChange = { on ->
-                                    if (on) {
+                                    if (on) gate(w, "Turn on \"${w.name}\"") {
                                         val err = AutomationEngine.validate(w, requireEnabledEngine = false)
                                         if (err != null) Toast.makeText(ctx, "Cannot enable: $err", Toast.LENGTH_LONG).show()
                                         else scope.launch {
@@ -184,15 +204,25 @@ fun AutomationStudioScreen() {
                         Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (active == w.id) TextButton(onClick = { Core.emit(CoreEvent.EmergencyStop) }) { Icon(Icons.Outlined.Stop, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Stop") }
                             else TextButton(onClick = {
-                                if (EngineControl.ensure(ctx, Engine.AUTOMATION, "Running a flow needs the Automation and Accessibility engines.")) Core.emit(CoreEvent.RunWorkflow(w.id))
+                                gate(w, "Run \"${w.name}\"") {
+                                    if (EngineControl.ensure(ctx, Engine.AUTOMATION, "Running a flow needs the Automation and Accessibility engines.")) Core.emit(CoreEvent.RunWorkflow(w.id))
+                                }
                             }) { Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Run") }
-                            TextButton(onClick = { editing = w }) { Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Edit") }
+                            TextButton(onClick = { gate(w, "Edit \"${w.name}\"") { editing = w } }) { Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Edit") }
+                            IconButton(onClick = { Core.saveWorkflow(w.copy(favorite = !w.favorite)) }) {
+                                Icon(if (w.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder, if (w.favorite) "Unstar ${w.name}" else "Star ${w.name}",
+                                    tint = if (w.favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             Spacer(Modifier.weight(1f))
                             Box {
                                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More options for ${w.name}") }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                     DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, null) }, onClick = { menu = false; dialog = FlowDialog.RENAME to w })
                                     DropdownMenuItem(text = { Text("Duplicate") }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = { menu = false; Core.duplicateWorkflow(w.id) })
+                                    DropdownMenuItem(text = { Text(if (w.guarded) "Remove protection" else "Protect with fingerprint or lock") }, leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                                        onClick = { menu = false; if (w.guarded) gate(w, "Remove protection from \"${w.name}\"") { Core.saveWorkflow(w.copy(guarded = false)) } else Core.saveWorkflow(w.copy(guarded = true)) })
+                                    DropdownMenuItem(text = { Text("Version history") }, leadingIcon = { Icon(Icons.Outlined.History, null) }, onClick = { menu = false; gate(w, "Open the history of \"${w.name}\"") { dialog = FlowDialog.HISTORY to w } })
+                                    DropdownMenuItem(text = { Text("Share…") }, leadingIcon = { Icon(Icons.Outlined.Share, null) }, onClick = { menu = false; dialog = FlowDialog.SHARE to w })
                                     DropdownMenuItem(text = { Text("Move to folder") }, leadingIcon = { Icon(Icons.Outlined.Folder, null) }, onClick = { menu = false; dialog = FlowDialog.FOLDER to w })
                                     DropdownMenuItem(text = { Text("Edit tags") }, leadingIcon = { Icon(Icons.Outlined.Sell, null) }, onClick = { menu = false; dialog = FlowDialog.TAGS to w })
                                     DropdownMenuItem(text = { Text("Analyse") }, leadingIcon = { Icon(Icons.Outlined.Insights, null) }, onClick = { menu = false; AaiNav.open(w.id) })
@@ -276,8 +306,43 @@ fun AutomationStudioScreen() {
             FlowDialog.INFO -> FlowInfoDialog(w, runs, active == w.id, close)
             FlowDialog.DELETE -> AlertDialog(onDismissRequest = close, title = { Text("Delete \"${w.name}\"?") },
                 text = { Text("This flow will be removed. This cannot be undone.") },
-                confirmButton = { TextButton(onClick = { Core.deleteWorkflow(w.id); close() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+                confirmButton = { TextButton(onClick = { close(); gate(w, "Delete \"${w.name}\"") { Core.deleteWorkflow(w.id) } }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
                 dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
+            FlowDialog.SHARE -> {
+                var who by remember { mutableStateOf("") }
+                AlertDialog(onDismissRequest = close, title = { Text("Share \"${w.name}\"") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("The file holds this flow only: no settings, no history, nothing from your phone. It is signed with a key that stays on this phone, so whoever opens it can see it was not changed after it left you.", style = MaterialTheme.typography.bodySmall)
+                            OutlinedTextField(who, { who = it.take(40) }, singleLine = true, label = { Text("Sign as (optional)") })
+                            Text("Your signing fingerprint: ${FlowSigner.myFingerprint() ?: "not available"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { close(); share(w, who.trim()) }) { Text("Share") } },
+                    dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
+            }
+            FlowDialog.HISTORY -> {
+                val versions = remember(w.id) { Core.versionsOf(w.id) }
+                AlertDialog(onDismissRequest = close, title = { Text("Version history") },
+                    text = {
+                        if (versions.isEmpty()) Text("No earlier versions yet. A version is kept each time you change what a flow does.", style = MaterialTheme.typography.bodyMedium)
+                        else Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Text("Newest first. Restoring keeps today's version in the history too, so a restore can be undone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            versions.forEach { v ->
+                                val old = remember(v.time) { runCatching { org.json.JSONObject(v.json).toWorkflow() }.getOrNull() }
+                                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(fmtWhen(v.time), style = MaterialTheme.typography.bodyMedium)
+                                        Text(old?.let { FlowHistory.describeChange(it, w) } ?: "Could not be read", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    TextButton(enabled = old != null, onClick = { Core.restoreVersion(w.id, v); close() }) { Text("Restore") }
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), modifier = Modifier.padding(top = 8.dp))
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = close) { Text("Close") } })
+            }
         }
     }
 }

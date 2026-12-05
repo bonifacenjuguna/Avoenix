@@ -14,6 +14,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.avoenix.app.security.AppLock
+import com.avoenix.app.security.Biometrics
+import com.avoenix.app.security.GateKey
+import com.avoenix.app.security.StepUp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.avoenix.app.backup.*
@@ -40,6 +44,9 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
     var pending by remember { mutableStateOf<BackupSaveRequest?>(null) }
     var deleteRecovery by remember { mutableStateOf<RecoveryPoint?>(null) }
     var flowsOnlyPick by remember { mutableStateOf(false) }
+    val activity = remember(ctx) { Biometrics.activityOf(ctx) }
+    // making, sharing or restoring a backup can ask for the fingerprint / face / screen lock again, if the person chose that in Security
+    fun ask(action: String, reason: String, go: () -> Unit) { if (activity != null) AppLock.stepUp(activity, action, reason, go) else go() }
 
     fun refreshLists() { history = BackupManager.history(ctx); recovery = BackupManager.recoveryPoints(ctx) }
     val restore = remember { RestoreState(ctx, scope) { refreshLists() } }
@@ -92,17 +99,17 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
 
                 SectionHeader("Back up")
                 Group {
-                    ListRow("Create a backup", "One .avx file", Icons.Outlined.Backup, onClick = { sheet = 1 }, enabled = !busy)
+                    ListRow("Create a backup", "One .avx file", Icons.Outlined.Backup, onClick = { ask(StepUp.EXPORT, "Make a backup") { sheet = 1 } }, enabled = !busy)
                     RowDivider()
                     ListRow("Export flows", if (flows.isEmpty()) "No flows yet" else "${flows.size} flows", Icons.Outlined.IosShare,
-                        onClick = { sheet = 2 }, enabled = !busy && flows.isNotEmpty())
+                        onClick = { ask(StepUp.EXPORT, "Export flows") { sheet = 2 } }, enabled = !busy && flows.isNotEmpty())
                 }
 
                 SectionHeader("Restore")
                 Group {
-                    ListRow("Restore a backup", "Preview before anything changes", Icons.Outlined.SettingsBackupRestore, onClick = { flowsOnlyPick = false; openLauncher.launch(arrayOf("*/*")) }, enabled = !busy)
+                    ListRow("Restore a backup", "Preview before anything changes", Icons.Outlined.SettingsBackupRestore, onClick = { ask(StepUp.RESTORE, "Restore a backup") { flowsOnlyPick = false; openLauncher.launch(arrayOf("*/*")) } }, enabled = !busy)
                     RowDivider()
-                    ListRow("Import flows", "From a backup or someone else", Icons.Outlined.FileOpen, onClick = { flowsOnlyPick = true; openLauncher.launch(arrayOf("*/*")) }, enabled = !busy)
+                    ListRow("Import flows", "From a backup or someone else", Icons.Outlined.FileOpen, onClick = { ask(StepUp.RESTORE, "Import flows") { flowsOnlyPick = true; openLauncher.launch(arrayOf("*/*")) } }, enabled = !busy)
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
                 HelpLink("backup", "How backups work")
@@ -163,14 +170,40 @@ fun BackupRestoreScreen(onBack: () -> Unit) {
 
 /** Optional password with confirmation. [valid] reports whether the current input is acceptable. */
 @Composable
-private fun PasswordFields(enabled: Boolean, onEnabled: (Boolean) -> Unit, pw: String, onPw: (String) -> Unit, confirm: String, onConfirm: (String) -> Unit) {
+private fun PasswordFields(
+    enabled: Boolean, onEnabled: (Boolean) -> Unit, pw: String, onPw: (String) -> Unit, confirm: String, onConfirm: (String) -> Unit,
+    canRemember: Boolean = false, remember: Boolean = false, onRemember: (Boolean) -> Unit = {}, onUseSaved: (() -> Unit)? = null
+) {
     Group { SwitchRow("Protect with a password", null, enabled, onChange = onEnabled) }
     if (enabled) {
+        if (onUseSaved != null) TextButton(onClick = onUseSaved) { Text("Use the saved password (fingerprint or face)") }
         OutlinedTextField(pw, onPw, singleLine = true, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(),
             supportingText = { Text("At least 8 characters") }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
         OutlinedTextField(confirm, onConfirm, singleLine = true, label = { Text("Repeat password") }, visualTransformation = PasswordVisualTransformation(),
             isError = confirm.isNotEmpty() && confirm != pw, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         Caption("A forgotten password cannot be recovered.")
+        if (canRemember) Group { SwitchRow("Remember it with my fingerprint or face", "Kept in a key that only opens after a fingerprint or face check", remember, onChange = onRemember) }
+    }
+}
+
+/** What the two backup sheets share: the saved password, and saving a new one after a fingerprint or face check. */
+private class PasswordHelper(val activity: androidx.fragment.app.FragmentActivity?, val ctx: android.content.Context) {
+    val canRemember get() = activity != null && Biometrics.hasStrongBiometric(ctx)
+    val saved get() = Core.store.savedBackupPassword
+    fun useSaved(onOpen: (String) -> Unit) {
+        val a = activity ?: return; val s = saved ?: return
+        GateKey.open(a, s) { chars ->
+            if (chars != null) { val p = String(chars); chars.fill('\u0000'); onOpen(p) }
+            else android.widget.Toast.makeText(ctx, "The saved password could not be opened. It may have been removed when fingerprints changed.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    fun rememberThen(pw: String, go: () -> Unit) {
+        val a = activity ?: run { go(); return }
+        GateKey.save(a, pw.toCharArray()) { sealed ->
+            if (sealed != null) Core.store.savedBackupPassword = sealed
+            else android.widget.Toast.makeText(ctx, "The password was not saved.", android.widget.Toast.LENGTH_SHORT).show()
+            go()
+        }
     }
 }
 
@@ -184,6 +217,9 @@ private fun CreateSheet(flowCount: Int, onDismiss: () -> Unit, onGo: (Set<Backup
     var protect by remember { mutableStateOf(false) }
     var pw by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
+    var rememberPw by remember { mutableStateOf(false) }
+    val helper = PasswordHelper(Biometrics.activityOf(LocalContext.current), LocalContext.current)
+    fun go(share: Boolean) { val run = { onGo(cats.toSet(), if (protect) pw else "", share) }; if (protect && rememberPw) helper.rememberThen(pw, run) else run() }
     val ok = cats.isNotEmpty() && passwordOk(protect, pw, confirm)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
@@ -199,11 +235,13 @@ private fun CreateSheet(flowCount: Int, onDismiss: () -> Unit, onGo: (Set<Backup
                     SwitchRow(c.label, detail, c in cats) { if (it) cats.add(c) else cats.remove(c) }
                 }
             }
-            PasswordFields(protect, { protect = it }, pw, { pw = it }, confirm, { confirm = it })
+            PasswordFields(protect, { protect = it }, pw, { pw = it }, confirm, { confirm = it },
+                canRemember = helper.canRemember, remember = rememberPw, onRemember = { rememberPw = it },
+                onUseSaved = if (helper.saved != null && helper.activity != null) { { helper.useSaved { p -> pw = p; confirm = p } } } else null)
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("Share", Modifier.weight(1f), Icons.Outlined.IosShare, enabled = ok) { onGo(cats.toSet(), if (protect) pw else "", true) }
-                PrimaryButton("Save to file", Modifier.weight(1f), Icons.Outlined.Save, enabled = ok) { onGo(cats.toSet(), if (protect) pw else "", false) }
+                SecondaryButton("Share", Modifier.weight(1f), Icons.Outlined.IosShare, enabled = ok) { go(true) }
+                PrimaryButton("Save to file", Modifier.weight(1f), Icons.Outlined.Save, enabled = ok) { go(false) }
             }
         }
     }
@@ -216,6 +254,9 @@ private fun ExportSheet(flows: List<Workflow>, onDismiss: () -> Unit, onGo: (Set
     var protect by remember { mutableStateOf(false) }
     var pw by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
+    var rememberPw by remember { mutableStateOf(false) }
+    val helper = PasswordHelper(Biometrics.activityOf(LocalContext.current), LocalContext.current)
+    fun go(share: Boolean) { val run = { onGo(picked.toSet(), if (protect) pw else "", share) }; if (protect && rememberPw) helper.rememberThen(pw, run) else run() }
     val ok = picked.isNotEmpty() && passwordOk(protect, pw, confirm)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
@@ -231,11 +272,13 @@ private fun ExportSheet(flows: List<Workflow>, onDismiss: () -> Unit, onGo: (Set
                     }
                 }
             }
-            PasswordFields(protect, { protect = it }, pw, { pw = it }, confirm, { confirm = it })
+            PasswordFields(protect, { protect = it }, pw, { pw = it }, confirm, { confirm = it },
+                canRemember = helper.canRemember, remember = rememberPw, onRemember = { rememberPw = it },
+                onUseSaved = if (helper.saved != null && helper.activity != null) { { helper.useSaved { p -> pw = p; confirm = p } } } else null)
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("Share", Modifier.weight(1f), Icons.Outlined.IosShare, enabled = ok) { onGo(picked.toSet(), if (protect) pw else "", true) }
-                PrimaryButton("Save to file", Modifier.weight(1f), Icons.Outlined.Save, enabled = ok) { onGo(picked.toSet(), if (protect) pw else "", false) }
+                SecondaryButton("Share", Modifier.weight(1f), Icons.Outlined.IosShare, enabled = ok) { go(true) }
+                PrimaryButton("Save to file", Modifier.weight(1f), Icons.Outlined.Save, enabled = ok) { go(false) }
             }
         }
     }

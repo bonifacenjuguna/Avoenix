@@ -3,8 +3,8 @@ title: Privacy and permissions FAQ
 summary: Short answers to the questions people ask most, in five groups. Tap a question to open it.
 group: Support
 order: 3
-version: 1.1
-updated: 2026-12-04
+version: 1.2
+updated: 2026-12-05
 layout: faq
 ---
 # Privacy and permissions FAQ
@@ -21,7 +21,7 @@ No advertising, no analytics SDK and no crash reporter that uploads data. The on
 
 ### What can leave my phone?
 
-Only four things, and each one is your choice: the Google sign-in and its small server record if you sign in, files you share through Android's share sheet, and backups you save somewhere you pick. See [Data Avoenix handles](/data-we-handle).
+Only a few things, and each one is your choice: the Google sign-in and its small server record if you sign in, files you share through Android's share sheet, backups you save somewhere you pick (including an automatic-backup folder, which may be a cloud drive's), and an ordinary request to GitHub when you tap *Check for updates*. See [Data Avoenix handles](/data-we-handle).
 
 ### What survives uninstall?
 
@@ -65,11 +65,19 @@ Possibly. Some apps forbid automation. That risk is yours, so check the other ap
 
 ### What if a flow does something I did not mean?
 
-Use **Emergency stop** from Home or from the overlay while a flow runs. To avoid surprises, use **Test run** before a flow runs on its own, and avoid automating payments or messages to other people.
+Use **Emergency stop** from Home or from the overlay while a flow runs, or shake the phone firmly, or press both volume keys (you can switch each off in Security and lock). To avoid surprises, use **Test run** before a flow runs on its own, and avoid automating payments or messages to other people.
 
 ### Are flows from other people safe?
 
-Not automatically. A flow or backup from someone else can do harmful things, so read it before you run it. See [Backup and restore data](/backup-data).
+Not automatically. A flow or backup from someone else can do harmful things, so read it before you run it. When you import a flow, Avoenix shows who signed it (a flow shared from v0.0.3 or newer is signed; a signature shows the file was not changed, not who the sender is) and a plain-words safety review of what it would do, and imported flows arrive switched off. See [Backup and restore data](/backup-data).
+
+### Can I lock Avoenix?
+
+Yes. In Settings, *Security and lock* turns on a lock that asks for your fingerprint, face or screen lock (Android does the check; Avoenix never sees your fingerprint or face). You can also mark single flows Protected, and have the overlay, tiles, widget and shortcuts ask first. Your stored flows, schedules and rules are encrypted on the phone as well. See [Security](/security).
+
+### Does Avoenix use my location?
+
+Only if you create a flow that starts when you arrive at or leave a place. Then the phone's position is compared with that place, on the phone, and dropped at once; it is never stored or sent. Android asks for location permission at that moment, and you can take it back at any time. See [Permissions explained](/permissions).
 
 ### Can a notification rule get stuck in a loop?
 
@@ -117,7 +125,7 @@ Android 8.0 or newer.
 
 ### How do I know my download is genuine?
 
-Compare its checksum and signing certificate with the published values. See [Download and verify](/verify-download).
+Compare its checksum and signing certificate with the published values. See [Download and verify](/verify-download). The app's own *Check for updates* does these checks for you on the phone before it offers to install an update.
 
 ### Where are the open-source licences?
 

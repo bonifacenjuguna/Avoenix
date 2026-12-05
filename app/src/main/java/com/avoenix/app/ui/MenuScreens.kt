@@ -248,6 +248,19 @@ private val helpTopics = listOf(
             "Automatic triggers run only while the chosen app is in front, and steps act on that app. A flow needs a trigger, so it cannot be deleted; change its type instead. Flows made before the visual builder are converted to nodes and keep running as before until you save.\n\n" +
             "Switch to Canvas for the same flow as a map: drag cards, pull from a dot to link them, pinch to zoom. Both views edit the same flow.\n\n" +
             "Tap the name at the top of the editor to rename the flow. If you leave it empty, it is saved as Flow 1, Flow 2 and so on. In the flow list, the three-dot menu has Info, which shows when the flow was created, last changed and last run."),
+    HelpTopic("triggers", Icons.Outlined.Bolt, "Triggers, variables and shortcuts",
+        "Besides a button, an app opening or text on screen, a flow can start when the charger is connected or disconnected, Wi-Fi connects or disconnects, a Bluetooth device connects or disconnects, or you arrive at or leave a place. Avoenix only learns that it connected or disconnected: no network or device names. " +
+            "A place trigger needs location permission (set \"Allow all the time\" for it to work in the background), compares your position on the phone and never stores or sends it.\n\n" +
+            "Variables let a flow count and decide. Set variable stores a value (name=value; use {other} for another variable and {n}+1 to count). Read an element's text copies text from the screen into a variable, and Read the words on screen does the same with text recognition (Android 11 or newer, only in your Supported Apps). " +
+            "Then use If with Variable equals, contains, is greater than or is less than. {time}, {date} and {app} are always available. Variables exist only while the flow runs.\n\n" +
+            "Star a flow to list it first, show it on the Avoenix flows widget (up to three) and in the Avoenix icon's long-press menu (up to four). The flow menu also has Version history (the last ten versions, restorable), Protect with fingerprint or lock, and Share…, which makes a signed file with that flow only.\n\n" +
+            "Stop a running flow with Emergency stop, by shaking the phone firmly, or by pressing both volume keys. Each can be switched off in Settings, Security and lock."),
+    HelpTopic("lock", Icons.Outlined.Lock, "Lock, protection and backups",
+        "Settings, Security and lock turns on a lock that asks for your fingerprint, face or screen lock (Android does the check; Avoenix never sees it). Choose when it locks again, hide Avoenix in Recents, and choose which actions ask again: restoring or making a backup, sharing a flow, turning on the Accessibility Engine, opening the Library, signing out. " +
+            "The overlay, tiles, widget and shortcuts can ask first as well. The lock covers the app only; schedules, rules and triggers keep running.\n\n" +
+            "Your flows, schedules, rules and history are stored encrypted on the phone, which protects them if someone copies the app's files. That does not need your fingerprint, so background work keeps going. Backups are always readable by Avoenix and can be password-protected. A check also covers a second action within 30 seconds, and Protected flows always ask.\n\n" +
+            "Automatic backups (Settings, Automatic backups) make a backup on a schedule and can copy it to a folder you choose, if it is protected with a password. You can save the backup password behind your fingerprint. Importing a flow shows who signed it and a safety review before anything changes.\n\n" +
+            "Check for updates (Settings) runs only when you tap it, and checks the download's SHA-256 and signing certificate on the phone before it offers to install. If flows stop running by themselves, see Keep Avoenix running in Settings."),
     HelpTopic("schedules", Icons.Outlined.Schedule, "Schedules",
         "Schedules in the menu run one of your flows at a time you choose: once, every day, on certain weekdays, or every few hours. Each schedule shows when it runs next. Android allows background work at most every 15 minutes, and you can have a limited number of schedules.\n\n" +
             "Android decides exactly when background work runs, so timing is approximate: a few minutes late, and longer while the phone is idle or Avoenix is battery-restricted. Allow unrestricted battery to improve it, or turn on Run at the exact time for a schedule. That uses an exact alarm, costs a little more battery and needs the Alarms & reminders access, which Avoenix uses only for schedules you mark as exact. Even then Android may not run it on the dot if the phone is off.\n\n" +
@@ -285,11 +298,30 @@ private val helpTopics = listOf(
             "Add missing keeps everything you have and only adds. Replace makes the list match the backup exactly. Imported flows arrive switched off unless you change that.\n\n" +
             "The last 5 recovery points are kept on this phone only. Restoring one puts back what it held; flows you created since are kept.\n\n" +
             "Not included: screenshots, recordings, history, crash logs and search history. Schedules and notification rules are not part of backups yet, so note them down before wiping the phone. Engine switches and permissions cannot be restored; you switch engines on again."),
+    HelpTopic("haptics", Icons.Outlined.Vibration, "Haptic feedback",
+        "Haptic feedback is a small vibration for switches, finished flows, captures, unlocks and the emergency stop. Light, Medium and Strong change how firm it feels; Try it plays the finished-flow pattern.\n\n" +
+            "Switch it off in Settings, Appearance and Avoenix never vibrates. Your phone's own touch feedback setting is separate and is not changed."),
+    HelpTopic("autobackup", Icons.Outlined.Backup, "Automatic backups",
+        "Avoenix checks every few hours and makes a backup when one is due. Each backup is read back to check it. Nothing is uploaded: a copy only leaves the app if you pick a folder.\n\n" +
+            "Folder: pick any folder, including one a cloud drive app offers, to keep a copy that survives losing the phone. A copy outside the app is only made when it is protected with a password.\n\n" +
+            "Password: it is kept on this phone, locked with a key in the Android Keystore, so backups can run while the phone is locked. Write it down: without it a protected backup cannot be opened, and Avoenix cannot recover it.\n\n" +
+            "Backups kept inside the app are removed if Avoenix is uninstalled, so choose a folder to keep one safe. To restore, use Backup and restore and pick the file."),
+    HelpTopic("running", Icons.Outlined.BatteryChargingFull, "Keeping Avoenix running",
+        "Android saves battery by stopping apps it thinks you are not using. For schedules, notification rules and triggers (the charger, Wi-Fi, Bluetooth and places) to start on time, Avoenix needs to be left alone.\n\n" +
+            "If flows still stop by themselves: allow background activity (choose Unrestricted if your phone offers it), allow auto-start (Xiaomi, Oppo, Vivo, Huawei, Samsung and others hide it under Security, Battery or App launch), and lock Avoenix in Recents (long-press it in the app switcher and choose Lock).\n\n" +
+            "Avoenix never asks for these without telling you why, and none of them let it do anything more than keep running."),
+    HelpTopic("updates", Icons.Outlined.SystemUpdate, "Check for updates",
+        "Avoenix asks GitHub for the newest release information only when you tap Check now. It never checks in the background and never installs anything by itself.\n\n" +
+            "Download and verify checks the file's SHA-256, package, version and signing certificate on your phone. If the check fails, the file is deleted and nothing is installed. Android asks you to confirm the install, and your flows and settings are kept.\n\n" +
+            "You can also open the releases page and compare the SHA-256 shown there with the file you download."),
+    HelpTopic("tiles", Icons.Outlined.GridView, "Quick tiles",
+        "Tap a tile to add it to your quick settings panel. Android asks you to confirm. If a tile says Added but you removed it, tap it again: Android re-checks and offers to add it.\n\n" +
+            "On phones that cannot ask, pull the panel down, tap the pencil, and drag the Avoenix tiles into it."),
     HelpTopic("account", Icons.Outlined.AccountCircle, "Your account",
         "Signing in is optional, and everything in Avoenix works without it. Settings, then Account, lets you sign in with Google. That creates a profile with a name and picture that lives on this phone only. Your photo is copied into Avoenix and is never uploaded.\n\n" +
             "At least one sign-in method always stays linked. Signing out keeps your profile, name and linked methods, and signing back in with any linked method brings it back.\n\n" +
             "Email and picture come from your linked sign-in method and are shown for reference only; they are never used to match or merge accounts.\n\n" +
-            "Avoenix has no server yet, so nothing about your account is checked or kept anywhere else, and it does not move to another phone."),
+            "When you sign in, Avoenix counts the sign-in on its website: your Google name and email, an install ID, your phone model and the app version. Your flows, files and recordings are never sent. Remove my record from Avoenix servers on the Account screen deletes it."),
     HelpTopic("privacy", Icons.Outlined.Lock, "Your data and privacy",
         "Avoenix keeps your data on this phone and sends none of it anywhere. It only uses the internet when you sign in with Google.\n\n" +
             "Only the apps you select are observed, and password fields are skipped. Observations are kept in memory for the retention period you choose, never written to disk. You can delete them any time in About.\n\n" +
@@ -377,7 +409,7 @@ fun AboutScreen(onBack: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest), Alignment.Center) {
-                    Image(painterResource(R.drawable.ic_logo), null, Modifier.size(34.dp), colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface))
+                    Image(painterResource(R.drawable.ic_logo_color), null, Modifier.size(34.dp))
                 }
                 Spacer(Modifier.width(16.dp))
                 Column {

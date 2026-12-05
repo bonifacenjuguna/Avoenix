@@ -32,13 +32,19 @@ object Core {
     data class PermissionPrompt(val title: String, val body: String, val engines: List<Engine>, val firstRun: Boolean = false)
     val permissionPrompt = MutableStateFlow<PermissionPrompt?>(null)
 
+    /** The application context, kept so the home-screen widget and shortcuts can be refreshed when a flow is starred or removed. */
+    @Volatile var appContext: Context? = null
+
     fun init(context: Context) {
         if (!::store.isInitialized) {
+            appContext = context.applicationContext
             store = Store(context.applicationContext)
             updateSystemDark(context)
             theme.value = store.themeMode
             overlayLocked.value = store.overlayLocked
             _workflows.value = store.loadWorkflows()
+            _runs.value = RunLog.parse(store.runHistoryJson)
+            Haptics.start(context.applicationContext)
             AppLog.install(context.applicationContext)
             CrashLog.install(context.applicationContext)
         }
@@ -90,7 +96,13 @@ object Core {
         _activity.value = (listOf(ActivityEntry(System.currentTimeMillis(), engine, severity, msg)) + _activity.value).take(500)
     }
 
-    fun addRun(r: RunRecord) { _runs.value = (listOf(r) + _runs.value).take(200) }
+    fun addRun(r: RunRecord) {
+        _runs.value = (listOf(r) + _runs.value).take(200)
+        persistRuns()
+    }
+
+    /** The flow run history is kept (encrypted) so it survives a restart; only the newest [RunLog.KEEP] runs are saved. */
+    private fun persistRuns() { runCatching { store.runHistoryJson = RunLog.toJson(_runs.value) } }
 
     fun addObservation(o: Observation) { _observations.value = (listOf(o) + _observations.value).take(300) }
 
@@ -98,7 +110,7 @@ object Core {
 
     fun clearObservations() { _observations.value = emptyList(); log(Engine.ACCESSIBILITY, "Stored observations cleared") }
     fun clearActivity() { _activity.value = emptyList() }
-    fun clearRuns() { _runs.value = emptyList() }
+    fun clearRuns() { _runs.value = emptyList(); persistRuns() }
 
     fun pruneByRetention() {
         val cutoff = System.currentTimeMillis() - store.retentionDays * 86_400_000L
@@ -117,12 +129,30 @@ object Core {
         // Dates: created is kept from the first save; modified moves only when something other than the on/off switch changed.
         // (a flow saved before dates existed keeps "unknown" instead of being given today's date)
         val created = if (prev != null) prev.createdAt else (w.createdAt.takeIf { it > 0 } ?: now)
-        val onlySwitched = prev != null && prev.copy(enabled = w.enabled) == w.copy(createdAt = prev.createdAt, modifiedAt = prev.modifiedAt)
+        val onlySwitched = prev != null && prev.copy(enabled = w.enabled, favorite = w.favorite) == w.copy(createdAt = prev.createdAt, modifiedAt = prev.modifiedAt)
         val modified = if (onlySwitched) (prev?.modifiedAt?.takeIf { it > 0 } ?: 0L) else now
         val stamped = w.copy(createdAt = created, modifiedAt = modified)
+        // Version history: when the content changes, the old content is kept so the change can be taken back.
+        if (prev != null && FlowHistory.contentKey(prev) != FlowHistory.contentKey(stamped)) runCatching {
+            store.flowHistoryJson = FlowHistory.toJson(FlowHistory.push(FlowHistory.parse(store.flowHistoryJson), prev.id, prev.toJson().toString(), now))
+        }
         if (i >= 0) list[i] = stamped else list.add(stamped)
         _workflows.value = list
         store.saveWorkflows(list)
+        if (prev == null || prev.favorite != stamped.favorite || prev.name != stamped.name) refreshShortcuts()
+    }
+
+    private fun refreshShortcuts() { appContext?.let { runCatching { com.avoenix.app.widget.FlowShortcuts.refresh(it) } } }
+
+    /** The saved earlier versions of a flow, newest first. */
+    fun versionsOf(id: String): List<FlowVersion> = FlowHistory.parse(store.flowHistoryJson)[id].orEmpty()
+
+    /** Brings back an earlier version. The version being replaced becomes a version itself, so a restore can be undone too. */
+    fun restoreVersion(id: String, v: FlowVersion): Boolean {
+        val current = _workflows.value.firstOrNull { it.id == id } ?: return false
+        val old = runCatching { org.json.JSONObject(v.json).toWorkflow() }.getOrNull() ?: return false
+        saveWorkflow(old.copy(id = id, enabled = current.enabled, favorite = current.favorite, guarded = current.guarded, createdAt = current.createdAt))
+        return true
     }
 
     /** "Flow 1", "Flow 2", ... the lowest number no other flow is using. */
@@ -143,6 +173,8 @@ object Core {
     fun deleteWorkflow(id: String) {
         _workflows.value = _workflows.value.filterNot { it.id == id }
         store.saveWorkflows(_workflows.value)
+        runCatching { store.flowHistoryJson = FlowHistory.toJson(FlowHistory.remove(FlowHistory.parse(store.flowHistoryJson), id)) }
+        refreshShortcuts()
     }
 
     // ----- status derivation for the Permission Centre -----
@@ -208,4 +240,6 @@ sealed class CoreEvent {
     /** Emitted by the storage layer after MediaStore content was added or removed by Avoenix. */
     data object LibraryChanged : CoreEvent()
     data class RunWorkflow(val id: String) : CoreEvent()
+    /** A trigger from the phone itself (charger, Wi-Fi, Bluetooth, a place). [detail] is the flow id for place triggers, empty otherwise. */
+    data class SystemEvent(val type: TriggerType, val detail: String = "") : CoreEvent()
 }

@@ -30,19 +30,19 @@ tap, scroll, capture and react to notifications, on demand or on a schedule. Eve
 <td width="33%" valign="top">
 
 ### 🔒 Private by design
-No ads, no analytics. Flows, settings and observations stay on your device. Signing in (optional) adds a small record on the Avoenix server for user counts.
+No ads, no analytics. Flows, settings and observations stay on your device, and stored flows are encrypted there. Signing in (optional) adds a small record on the Avoenix server for user counts.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🛡️ Guarded by default
-Only apps you select are observed. Every flow has timeouts, limits and an emergency stop.
+Only apps you select are observed. Every flow has timeouts, limits and an emergency stop (a button, a shake or both volume keys). Lock the app, or single flows, with your fingerprint or screen lock.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🧩 Yours to shape
-A visual canvas, schedules, notification triggers and a floating overlay you can restyle.
+A visual canvas with variables and conditions, schedules, triggers from the charger, Wi-Fi, Bluetooth and places, notification rules, and a floating overlay you can restyle.
 
 </td>
 </tr>
@@ -156,10 +156,14 @@ If either value differs, do not install the file.
 | Area | What protects you |
 |---|---|
 | **Observation** | Only apps you select are observed. Password fields are skipped. Observations live in memory and expire after the retention period you set. |
-| **Flows** | Stop-by-default fallback, per-step timeouts, run limits and an emergency stop. |
+| **Flows** | Stop-by-default fallback, per-step timeouts, run limits and an emergency stop (button, firm shake or both volume keys). Flows can be marked **Protected**: editing or running one by hand asks for your fingerprint or screen lock. Every flow keeps its last ten versions. |
+| **App lock** | Optional lock with the system fingerprint / face / screen-lock prompt, auto-lock time, a growing wait after wrong tries, a blank Recents picture, and an extra check before restoring, exporting, sharing, opening the Library or turning on the Accessibility Engine. The overlay, tiles, widget and shortcuts ask first too. See [`docs/SECURITY_AND_LOCK.md`](docs/SECURITY_AND_LOCK.md). |
+| **Stored data** | Flows, schedules, rules and history are kept encrypted (AES-256-GCM, key in the Android Keystore). |
+| **Sharing** | A shared flow is one signed `.avx`. Importing shows the signer, lets you trust a key, and gives a plain-words safety review. Imported flows arrive switched off. |
+| **Updates** | Checked only when you tap. The download must match the published SHA-256 and be signed with the same certificate as your installed app before it can be installed. |
 | **Notification rules** | Cooldowns, hourly and global rate limits (10 starts a minute), a quiet window after each run, one triggered flow at a time, and a loop breaker that pauses a rule after 8 fires in 10 minutes and tells you. |
 | **Scheduler** | No duplicate runs, missed runs are recorded instead of fired late, and a schedule pauses itself after repeated failures. |
-| **Backups** | Optionally encrypted. Read in memory, never extracted to disk, and rejected whole if any entry is invalid. |
+| **Backups** | Optionally encrypted. Read in memory, never extracted to disk, and rejected whole if any entry is invalid. Automatic backups are read back to check them and a copy outside the app is only made when it is password-protected. |
 | **Sign-in** | Google ID tokens are verified on the device and never stored or logged. Stored sessions are re-validated at every launch. Signing in sends only a small sign-in record to the Avoenix server (see [`docs/ADMIN.md`](docs/ADMIN.md)); you can remove it in the app. |
 | **Smart Analysis** | Read-only checks of flows, schedules and rules for conflicts, contradictions and weak spots, before you switch a flow on. Changes and sends nothing. |
 | **Diagnostics** | The on-device log redacts secrets automatically and is only shared when you choose to. |
@@ -183,6 +187,9 @@ flowchart LR
     UI --> Analysis["Smart Analysis"]
     UI --> Backup["Backup .avx"]
     Core --> Log["Redacted log"]
+    UI --> Lock["App lock and Keystore"]
+    Lock --> Core
+    Phone["Charger, Wi-Fi, Bluetooth, places"] --> Engine
 ```
 
 > [!NOTE]
@@ -194,6 +201,8 @@ flowchart LR
 | **Language** | Kotlin 2.0.20, JDK 17 |
 | **UI** | Jetpack Compose (BOM 2024.09.00), Material 3 |
 | **Background work** | WorkManager 2.9.1, exact alarms when allowed |
+| **Lock and encryption** | AndroidX Biometric 1.1.0 (system prompt), Android Keystore, AES-256-GCM |
+| **Text recognition** | Google ML Kit text recognition (bundled model, on-device, no network) |
 | **Sign-in** | Credential Manager 1.3.0, Google ID, verified on-device |
 | **Website** | Static site and serverless API on Vercel; Neon Postgres for the admin dashboard |
 | **Platform** | `minSdk 26` · `targetSdk 34` |
@@ -236,8 +245,11 @@ cp local.properties.example local.properties   # fill in sdk.dir and GOOGLE_WEB_
 app/            Android app (Kotlin + Jetpack Compose)
   account/      account, Google sign-in, session validation, server sync
   aai/          Smart Analysis engine (pure Kotlin)
-  automation/   flow engine            schedule/    scheduler
-  notifrules/   notification rules     backup/      .avx backup and restore
+  automation/   flow engine, phone triggers, emergency stop, text recognition
+  schedule/     scheduler              notifrules/  notification rules
+  backup/       .avx backup, restore, signing, automatic backups
+  security/     app lock, biometric prompt, Keystore vault
+  update/       update rules and checker   widget/    home-screen widget and shortcuts
   overlay/  capture/  accessibility/   the engines that touch the screen
   ui/           every screen
 docs/           architecture notes
@@ -259,7 +271,10 @@ branding/       logo, mascot and README artwork
 | [Accounts](docs/ACCOUNTS.md) | Sign-in setup, session validation, diagnostics, debug vs release |
 | [Admin dashboard](docs/ADMIN.md) | What the app sends after sign-in, setting up Neon and the admin login, security notes |
 | [Smart Analysis](docs/SMART_ANALYSIS.md) | Conflict, logic, structure and dependency checks; rule catalogue |
-| [Backup format](docs/BACKUP_FORMAT.md) | The `.avx` format and how restore validates it |
+| [Backup format](docs/BACKUP_FORMAT.md) | The `.avx` format (including the signature on a shared flow) and how restore validates it |
+| [Security and lock](docs/SECURITY_AND_LOCK.md) | The app lock, protected flows, encryption on the device, the emergency stop |
+| [Triggers, variables and history](docs/FLOWS_TRIGGERS_VARIABLES.md) | Charger, Wi-Fi, Bluetooth and place triggers, variables, reading screen text, version history, widget |
+| [Sharing, backups and updates](docs/SHARING_BACKUPS_UPDATES.md) | Signed flow sharing and the safety review, automatic backups, the update check |
 | [Scheduler](docs/SCHEDULER.md) | How scheduled flows are planned, run and recorded |
 | [Notification rules](docs/NOTIFICATION_RULES.md) | How a notification becomes a flow run, and its limits |
 | [Legal documents](legal/README.md) | Terms and policies feeding both the app and the website |
@@ -299,10 +314,7 @@ Contributions are welcome through pull requests, under the terms in [LICENSE](LI
 
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="branding/avoenix-logo-white.svg">
-  <img src="branding/avoenix-logo-black.svg" alt="Avoenix" height="34" />
-</picture>
+<img src="branding/avoenix-logo.svg" alt="Avoenix" height="34" />
 
 **Made by [Boniface Njuguna](mailto:njugunaboniface211@gmail.com)**
 

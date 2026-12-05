@@ -3,6 +3,7 @@ package com.avoenix.app.backup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.core.content.FileProvider
 import com.avoenix.app.core.*
 import com.avoenix.app.core.toWorkflow
@@ -51,10 +52,10 @@ object BackupManager {
      * Builds a backup of the chosen categories and checks it by reading it back before it is handed over.
      * [flowIds] limits the flows (null = all). A blank [password] means no protection.
      */
-    fun create(ctx: Context, categories: Set<BackupCategory>, flowIds: Set<String>?, password: CharArray?, now: Long = System.currentTimeMillis()): CreatedBackup {
+    fun create(ctx: Context, categories: Set<BackupCategory>, flowIds: Set<String>?, password: CharArray?, now: Long = System.currentTimeMillis(), signer: AvxCodec.Signer? = null): CreatedBackup {
         val content = BackupBuilder.fromPrefs(Core.store.rawValues(), categories, flowIds)
         if (content.flows.isEmpty() && content.settings.isEmpty()) throw BackupException(BackupException.Code.INVALID, "There is nothing to back up in the selected categories.")
-        val plain = AvxCodec.build(content, appVersionName(ctx), now)
+        val plain = AvxCodec.build(content, appVersionName(ctx), now, signer)
         val protectedFile = password != null && password.isNotEmpty()
         val bytes = if (protectedFile) AvxCrypto.encrypt(plain, password!!) else plain
         // verify: what we are about to hand over must open again and match
@@ -62,6 +63,71 @@ object BackupManager {
         if (check.flows.size != content.flows.size || check.settings.size != content.settings.size)
             throw BackupException(BackupException.Code.CORRUPTED, "The backup could not be verified, so it was not saved.")
         return CreatedBackup(bytes, fileName(content.kind, now), content.flows.size, content.settings.size, check.manifest.categories, protectedFile)
+    }
+
+    /**
+     * One flow as a signed .avx for sharing. The signature (made with a key that lives only on this phone) lets the person who opens it
+     * see that the file was not changed after it left you. [signerName] is optional and goes into the file, so leave it empty to stay anonymous.
+     */
+    fun createFlowShare(ctx: Context, flowId: String, signerName: String, now: Long = System.currentTimeMillis()): CreatedBackup {
+        val c = create(ctx, setOf(BackupCategory.FLOWS), setOf(flowId), null, now, FlowSigner.signer(signerName))
+        val flowName = Core.workflows.value.firstOrNull { it.id == flowId }?.name.orEmpty()
+        val slug = flowName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(24).ifBlank { "flow" }
+        return CreatedBackup(c.bytes, "avoenix-flow-$slug-${stamp(now)}.avx", c.flows, c.settings, c.categories, c.isPasswordProtected)
+    }
+
+    // ------------------------------------------------------------------ automatic backups
+
+    class AutoResult(val ok: Boolean, val message: String)
+
+    /**
+     * Makes one automatic backup: the full set, protected with the saved password when there is one, kept in the app's own storage
+     * (the newest few) and, if the person chose a folder, copied there too. A copy outside the app is only made when it is password-protected.
+     * Checked by reading it back, like every backup. Never throws; the outcome is returned and remembered for the settings screen.
+     */
+    fun runAutoBackup(ctx: Context, now: Long = System.currentTimeMillis()): AutoResult {
+        Core.init(ctx)
+        val s = Core.store
+        return try {
+            val pw = s.autoBackupPassword?.let { com.avoenix.app.security.Vault.decrypt(it, "ab_pw") }?.toCharArray()
+            val folder = s.autoBackupFolder
+            if (folder != null && (pw == null || pw.isEmpty())) throw BackupException(BackupException.Code.INVALID, "Set a password to save a copy outside the app.")
+            val made = create(ctx, BackupCategory.entries.toSet(), null, pw, now)
+            val name = AutoBackupPlan.fileName(now)
+            val dir = File(ctx.filesDir, "auto").apply { mkdirs() }
+            File(dir, name).writeBytes(made.bytes)
+            AutoBackupPlan.toDelete(dir.list()?.toList().orEmpty(), s.autoBackupKeep).forEach { File(dir, it).delete() }
+            var msg = "Saved $name" + if (made.isPasswordProtected) " (password-protected)" else ""
+            if (folder != null) { copyToTree(ctx, Uri.parse(folder), name, made.bytes, s.autoBackupKeep); msg += " and a copy in your folder" }
+            s.autoBackupLast = now; s.autoBackupLastResult = msg
+            record(ctx, CreatedBackup(made.bytes, name, made.flows, made.settings, made.categories, made.isPasswordProtected), "Automatic")
+            AutoResult(true, msg)
+        } catch (e: Exception) {
+            val m = e.message ?: "unknown problem"
+            s.autoBackupLastResult = "Failed: $m"
+            Core.log(Engine.AUTOMATION, "Automatic backup failed: $m", Severity.WARNING)
+            AutoResult(false, m)
+        }
+    }
+
+    /** Names and ids of the automatic backups kept inside the app, newest first. */
+    fun autoBackups(ctx: Context): List<File> =
+        File(ctx.filesDir, "auto").listFiles { f -> AutoBackupPlan.isAutoName(f.name) }?.sortedByDescending { it.name } ?: emptyList()
+
+    private fun copyToTree(ctx: Context, tree: Uri, name: String, bytes: ByteArray, keep: Int) {
+        val r = ctx.contentResolver
+        val treeId = DocumentsContract.getTreeDocumentId(tree)
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
+        val doc = DocumentsContract.createDocument(r, parent, MIME, name) ?: throw java.io.IOException("Could not create the file in that folder.")
+        (r.openOutputStream(doc, "w") ?: throw java.io.IOException("Could not write to that folder.")).use { it.write(bytes); it.flush() }
+        if (!readFrom(ctx, doc).contentEquals(bytes)) throw BackupException(BackupException.Code.CORRUPTED, "The copy in your folder did not read back correctly.")
+        val kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId)
+        val found = ArrayList<Pair<String, String>>()
+        r.query(kids, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+            while (c.moveToNext()) found += c.getString(0) to c.getString(1)
+        }
+        val doomed = AutoBackupPlan.toDelete(found.map { it.second }, keep).toSet()
+        found.filter { it.second in doomed }.forEach { runCatching { DocumentsContract.deleteDocument(r, DocumentsContract.buildDocumentUriUsingTree(tree, it.first)) } }
     }
 
     // ------------------------------------------------------------------ open

@@ -18,6 +18,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.avoenix.app.backup.*
 import com.avoenix.app.core.*
+import com.avoenix.app.security.Biometrics
+import com.avoenix.app.security.GateKey
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -152,6 +155,9 @@ fun RestoreFlowUi(state: RestoreState) {
 @Composable
 private fun PasswordDialog(wrong: Boolean, onCancel: () -> Unit, onSubmit: (String) -> Unit) {
     var pw by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
+    val activity = remember(ctx) { Biometrics.activityOf(ctx) }
+    val saved = Core.store.savedBackupPassword
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text("Password needed") },
@@ -160,6 +166,14 @@ private fun PasswordDialog(wrong: Boolean, onCancel: () -> Unit, onSubmit: (Stri
                 Text("Enter the password to open this backup.", style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(pw, { pw = it }, singleLine = true, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(),
                     isError = wrong, supportingText = { if (wrong) Text("Wrong password, or the file is damaged.") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+                if (saved != null && activity != null) {
+                    TextButton(onClick = {
+                        GateKey.open(activity, saved) { chars ->
+                            if (chars != null) { val p = String(chars); chars.fill('\u0000'); onSubmit(p) }
+                            else android.widget.Toast.makeText(ctx, "The saved password could not be opened.", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }) { Text("Use the saved password (fingerprint or face)") }
+                }
             }
         },
         confirmButton = { TextButton(onClick = { val p = pw; pw = ""; onSubmit(p) }, enabled = pw.isNotEmpty()) { Text("Open") } },
@@ -209,6 +223,7 @@ private fun PreviewDialog(p: RestoreStage.Preview, onCancel: () -> Unit, onApply
     var cats by remember { mutableStateOf(if (p.flowsOnly) emptySet<BackupCategory>() else p.defaults.settingCategories) }
     var appsMode by remember { mutableStateOf(if (p.flowsOnly) AppsMode.SKIP else p.defaults.appsMode) }
     var keepEnabled by remember { mutableStateOf(p.defaults.keepEnabled) }
+    var trustSigner by remember { mutableStateOf(false) }
 
     val chosen = plan.flows.filter { (actions[it.parsed.id] ?: FlowAction.SKIP) != FlowAction.SKIP }
     val settingCount = plan.changes.filter { it.category in cats && it.changed }.size
@@ -231,6 +246,7 @@ private fun PreviewDialog(p: RestoreStage.Preview, onCancel: () -> Unit, onApply
                         ListRow("Verified", "Checksums passed", Icons.Outlined.VerifiedUser)
                     }
                     p.plan.parsed.warnings.forEach { Caption(it) }
+                    SignerAndSafety(p, trustSigner) { trustSigner = it }
 
                     if (plan.flows.isNotEmpty()) {
                         SectionHeader("Flows")
@@ -304,6 +320,8 @@ private fun PreviewDialog(p: RestoreStage.Preview, onCancel: () -> Unit, onApply
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             SecondaryButton("Cancel", Modifier.weight(1f)) { onCancel() }
                             PrimaryButton("Restore", Modifier.weight(1f), enabled = !nothing) {
+                                val sig = p.plan.parsed.signature
+                                if (trustSigner && sig != null && sig.valid) Core.store.trustedSigners = Core.store.trustedSigners + sig.fingerprint
                                 onApply(RestoreOptions(actions.toMap(), if (p.flowsOnly) emptySet<BackupCategory>() else cats, appsMode, keepEnabled))
                             }
                         }
@@ -345,5 +363,59 @@ private fun FlowRowItem(f: FlowItem, action: FlowAction, onAction: (FlowAction) 
             }
             else -> {}
         }
+    }
+}
+
+
+/**
+ * Who signed a shared flow file, and a plain-words review of what each flow would do. Shown before anything is imported.
+ * The review only reads the flows and never runs them (see core/FlowSafety.kt).
+ */
+@Composable
+private fun SignerAndSafety(p: RestoreStage.Preview, trust: Boolean, onTrust: (Boolean) -> Unit) {
+    val mode = themeMode()
+    val sig = p.plan.parsed.signature
+    val known = sig != null && sig.valid && sig.fingerprint in Core.store.trustedSigners
+    if (p.plan.flows.isNotEmpty() && (p.flowsOnly || sig != null)) {
+        SectionHeader("Who it came from")
+        Group {
+            when {
+                sig == null -> ListRow("Not signed", "Anyone could have made this file. Read the review below before importing.", Icons.Outlined.Info)
+                !sig.valid -> ListRow("The signature does not match", "The file was changed after it was signed. Do not import it unless you know why.", Icons.Outlined.ErrorOutline,
+                    trailing = { StatusChip("Changed", MaterialTheme.colorScheme.error) })
+                known -> ListRow("Signed by someone you trust", (sig.signerName.ifBlank { "No name given" }) + "\n" + sig.fingerprint, Icons.Outlined.VerifiedUser,
+                    trailing = { StatusChip("Trusted", Semantic.ok(mode)) })
+                else -> {
+                    ListRow("Signed, first time seen", (sig.signerName.ifBlank { "No name given" }) + "\n" + sig.fingerprint, Icons.Outlined.VerifiedUser,
+                        trailing = { StatusChip("New signer", Semantic.warn(mode)) })
+                    RowDivider()
+                    SwitchRow("Trust this signer next time", "Only if you know who it is and checked the fingerprint with them", trust, onChange = onTrust)
+                }
+            }
+        }
+        Caption("A signature shows the file was not changed after it was signed and that it comes from the same key as before. It does not show who the person is, and it does not make a flow safe.")
+    }
+    val reviewed = p.plan.flows.mapNotNull { f ->
+        runCatching { org.json.JSONObject(f.parsed.json).toWorkflow() }.getOrNull()?.let { f.parsed.name to FlowSafety.review(it) }
+    }
+    if (reviewed.isNotEmpty() && (p.flowsOnly || reviewed.any { FlowSafety.worst(it.second) != SafetyLevel.INFO })) {
+        SectionHeader("Safety review")
+        reviewed.forEach { (name, notes) ->
+            val worst = FlowSafety.worst(notes)
+            Group(Modifier.padding(bottom = 8.dp)) {
+                ListRow(name, null, Icons.Outlined.AccountTree, trailing = {
+                    when (worst) {
+                        SafetyLevel.WARNING -> StatusChip("Check first", MaterialTheme.colorScheme.error)
+                        SafetyLevel.CAUTION -> StatusChip("Note", Semantic.warn(mode))
+                        SafetyLevel.INFO -> StatusChip("Looks plain", Semantic.ok(mode))
+                    }
+                })
+                notes.forEach { n ->
+                    RowDivider()
+                    ListRow(n.text, null, if (n.level == SafetyLevel.WARNING) Icons.Outlined.ErrorOutline else Icons.Outlined.Info)
+                }
+            }
+        }
+        Caption("This review only reads the flow and describes what it would do. It never runs it. It cannot prove a flow is safe, so look at what it taps before you switch it on.")
     }
 }

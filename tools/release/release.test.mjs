@@ -144,7 +144,11 @@ test('check catches a stale README, a missing changelog entry and a version mism
   s.run(['sync']); assert.equal(s.run(['check']).status, 0);
   writeFileSync(join(s.root, 'CHANGELOG.md'), '# nothing');
   writeFileSync(join(s.root, 'app/build.gradle.kts'), 'versionCode = 9\nversionName = "0.0.3"\n');
-  r = s.run(['check']); assert.match(r.stderr, /no "## \[0\.0\.2\]" entry/); assert.match(r.stderr, /versionName is 0\.0\.3/); assert.match(r.stderr, /versionCode is 9/);
+  r = s.run(['check']); assert.match(r.stderr, /no "## \[0\.0\.2\]" entry/); assert.match(r.stderr, /versionName is 0\.0\.3/); assert.match(r.stderr, /not a documented upcoming release/);
+  // A newer version number with a higher code is no longer a mismatch by itself (that is the pending-release rule), but for the
+  // published version a different versionCode is still refused:
+  writeFileSync(join(s.root, 'app/build.gradle.kts'), 'versionCode = 9\nversionName = "0.0.2"\n');
+  r = s.run(['check']); assert.match(r.stderr, /versionCode is 9, but the published APK has 3/);
 });
 
 test('verify compares releases.json with GitHub (fake gh)', () => {
@@ -167,4 +171,59 @@ test('notes prints a verify block for a recorded release only', () => {
   assert.notEqual(s.run(['notes', '0.0.2']).status, 0);
   s.run(['ingest', '--apk', a.path, '--tag', 'v0.0.2', '--aapt2', s.aapt2, '--apksigner', s.signer]);
   const n = s.run(['notes', '0.0.2']); assert.equal(n.status, 0); assert.ok(n.stdout.includes(a.sha) && n.stdout.includes('Lead for two.'));
+});
+
+// ---------- version consistency: pending releases ----------
+const dbWith = (...rs) => ({ app: 'Avoenix', packageName: 'p', assetName: 'A_v{version}.apk', tag: 'v{version}', releases: rs });
+const pub2 = { version: '0.0.2', sha256: 'a'.repeat(64), size: 5000, minAndroid: '8.0', date: '2026-12-04', versionCode: 3 };
+const gradleOf = (name, code) => `versionCode = ${code}\nversionName = "${name}"\n`;
+const clog = (...vs) => '# Changelog\n\n## [Unreleased]\n\n' + vs.map((v) => `## [${v}] - 2026-12-05\n\nLead ${v}.\n`).join('\n');
+
+test('a documented upcoming release is accepted before its APK exists', () => {
+  const r = L.versionProblems(dbWith(pub2), clog('0.0.3', '0.0.2'), gradleOf('0.0.3', 4));
+  assert.deepEqual(r.problems, []); assert.equal(r.pending, '0.0.3');
+});
+test('an upcoming release is refused when undocumented, older, malformed or without a higher versionCode', () => {
+  const db = dbWith(pub2);
+  assert.match(L.versionProblems(db, clog('0.0.2'), gradleOf('0.0.3', 4)).problems[0], /not a documented upcoming release/);
+  assert.match(L.versionProblems(db, '# Changelog\n\n## [Unreleased]\n\n## [0.0.2] - x\n\nx\n\nSee ## [0.0.3] later', gradleOf('0.0.3', 4)).problems[0], /not a documented upcoming release/); // a mention is not an entry
+  assert.match(L.versionProblems(db, clog('0.0.3', '0.0.2'), gradleOf('0.0.1', 1)).problems[0], /older than the newest release/);
+  assert.match(L.versionProblems(db, clog('0.0.3', '0.0.2'), gradleOf('0.0.3-beta', 4)).problems[0], /not a version like/);
+  assert.match(L.versionProblems(db, clog('0.0.3', '0.0.2'), gradleOf('0.0.3', 3)).problems[0], /needs a number higher than 3/);
+  assert.match(L.versionProblems(db, clog('0.0.3', '0.0.2'), 'versionName = "0.0.3"\n').problems[0], /needs a number higher/);
+});
+test('published releases stay strictly consistent with gradle and the changelog', () => {
+  const db = dbWith(pub2);
+  assert.deepEqual(L.versionProblems(db, clog('0.0.2'), gradleOf('0.0.2', 3)).problems, []);
+  assert.match(L.versionProblems(db, clog('0.0.2'), gradleOf('0.0.2', 9)).problems[0], /versionCode is 9, but the published APK has 3/);
+  assert.match(L.versionProblems(db, clog('0.0.1'), gradleOf('0.0.2', 3)).problems[0], /no "## \[0\.0\.2\]" entry/);
+  assert.equal(L.versionProblems(db, clog('0.0.2'), gradleOf('0.0.2', 3)).pending, null);
+});
+
+test('CLI check accepts a pending v0.0.3 and still catches real mistakes', () => {
+  const s = sandbox(); const a = s.apk();
+  s.run(['ingest', '--apk', a.path, '--tag', 'v0.0.2', '--aapt2', s.aapt2, '--apksigner', s.signer]);
+  writeFileSync(join(s.root, 'CHANGELOG.md'), '# Changelog\n\n## [0.0.3] - 2026-12-05\n\nNext.\n\n## [0.0.2] - 2026-12-04\n\nLead for two.\n');
+  writeFileSync(join(s.root, 'app/build.gradle.kts'), 'versionCode = 4\nversionName = "0.0.3"\n');
+  s.run(['sync']);
+  let r = s.run(['check']); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /v0\.0\.3 is documented and pending/);
+  assert.ok(!s.read('README.md').includes('0.0.3'), 'a pending version must not appear in the README');
+  writeFileSync(join(s.root, 'CHANGELOG.md'), '# Changelog\n\n## [0.0.2] - 2026-12-04\n\nLead for two.\n'); // now undocumented
+  r = s.run(['check']); assert.equal(r.status, 1); assert.match(r.stderr, /not a documented upcoming release/);
+  writeFileSync(join(s.root, 'CHANGELOG.md'), '# Changelog\n\n## [0.0.3] - x\n\nN.\n\n## [0.0.2] - 2026-12-04\n\nLead for two.\n');
+  const before = s.read('releases/releases.json');
+  assert.equal(s.run(['check']).status, 0); assert.equal(s.read('releases/releases.json'), before, 'check must not write anything');
+});
+
+test('a pending release becomes the newest once its APK is ingested, and check still passes', () => {
+  const s = sandbox(); const a = s.apk();
+  s.run(['ingest', '--apk', a.path, '--tag', 'v0.0.2', '--aapt2', s.aapt2, '--apksigner', s.signer]);
+  writeFileSync(join(s.root, 'CHANGELOG.md'), '# Changelog\n\n## [0.0.3] - 2026-12-05\n\nNext.\n\n## [0.0.2] - 2026-12-04\n\nLead for two.\n');
+  writeFileSync(join(s.root, 'app/build.gradle.kts'), 'versionCode = 4\nversionName = "0.0.3"\n');
+  const b = s.apk('Avoenix_v0.0.3.apk', 'three');
+  const v3 = s.tool('aapt2-3', `process.stdout.write(${s.quote(fx('badging.txt').replace("versionName='0.0.2'", "versionName='0.0.3'").replace("versionCode='3'", "versionCode='4'"))});`);
+  const r = s.run(['ingest', '--apk', b.path, '--tag', 'v0.0.3', '--aapt2', v3, '--apksigner', s.signer]);
+  assert.equal(r.status, 0, r.stderr);
+  const c = s.run(['check']); assert.equal(c.status, 0, c.stderr); assert.doesNotMatch(c.stdout, /pending/);
+  assert.ok(s.read('README.md').includes(b.sha));
 });

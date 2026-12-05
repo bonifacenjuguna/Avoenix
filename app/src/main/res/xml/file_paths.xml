@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <!-- Only the temporary copy of a backup being shared. Nothing else in the app is exposed. -->
+    <!-- Only the temporary copy of a backup or flow being shared, and a verified update package. Nothing else in the app is exposed. -->
     <cache-path name="share" path="share/" />
+    <!-- The one update package that was downloaded and verified (see update/UpdateChecker.kt), so the system installer can read it. -->
+    <cache-path name="updates" path="updates/" />
 </paths>

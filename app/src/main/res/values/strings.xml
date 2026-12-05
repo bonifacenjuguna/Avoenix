@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Avoenix</string>
-    <string name="accessibility_description">Avoenix reads and interacts with the accessible interface of only the apps you select, and only while observation or a workflow you started is running. Data stays on your device.</string>
+    <string name="accessibility_description">Avoenix reads and interacts with the accessible interface of only the apps you select, and only while observation or a workflow you started is running. It can also read the words on screen with text recognition on the phone (only in apps you select, only when a flow asks), and it listens for the two volume keys pressed together to stop a running flow. Data stays on your device.</string>
+    <string name="widget_title">Avoenix flows</string>
+    <string name="widget_empty">Star a flow in Avoenix and it appears here.</string>
+    <string name="widget_description">Run your starred flows with one tap.</string>
     <string name="notif_channel_overlay">Avoenix overlay</string>
     <string name="notif_channel_capture">Avoenix capture</string>
 </resources>

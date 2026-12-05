@@ -79,13 +79,15 @@ internal object Catalog {
             Effect(ResourceKind.FOREGROUND_APP, "device", Access.WRITE, "Go to the home screen", "fg:home", nodeId = nodeId)
         )
         ActionType.STOP -> emptyList()
+        // variables live only inside one run and reading the screen changes nothing, so none of these touches a shared resource
+        ActionType.SET_VAR, ActionType.READ_TEXT, ActionType.READ_OCR -> emptyList()
     }
 
     /** Does this action change what is on screen, so that anything learned about the screen earlier may no longer hold? */
     fun changesScreen(a: ActionType): Boolean = when (a) {
         ActionType.CLICK, ActionType.SCROLL_FORWARD, ActionType.SCROLL_BACKWARD, ActionType.LAUNCH_APP,
         ActionType.BACK, ActionType.HOME, ActionType.WAIT -> true
-        ActionType.SCREENSHOT, ActionType.NOTIFY, ActionType.STOP -> false
+        ActionType.SCREENSHOT, ActionType.NOTIFY, ActionType.STOP, ActionType.SET_VAR, ActionType.READ_TEXT, ActionType.READ_OCR -> false
     }
 
     fun producedEvents(step: Step, w: Workflow): List<ProducedEvent> = when (step.action) {
@@ -97,7 +99,8 @@ internal object Catalog {
         } ?: emptyList()
         ActionType.CLICK, ActionType.SCROLL_FORWARD, ActionType.SCROLL_BACKWARD ->
             w.targetPackage.takeIf { it.isNotBlank() }?.let { listOf(ProducedEvent(ProducedEvent.Kind.UI_ACTIVITY, it, ProducedEvent.Certainty.POSSIBLE, "changes the app's screen")) } ?: emptyList()
-        ActionType.WAIT, ActionType.SCREENSHOT, ActionType.NOTIFY, ActionType.BACK, ActionType.HOME, ActionType.STOP -> emptyList()
+        ActionType.WAIT, ActionType.SCREENSHOT, ActionType.NOTIFY, ActionType.BACK, ActionType.HOME, ActionType.STOP,
+        ActionType.SET_VAR, ActionType.READ_TEXT, ActionType.READ_OCR -> emptyList()
     }
 
     /** Short wording for an action, used in evidence lists. */
@@ -112,6 +115,9 @@ internal object Catalog {
         ActionType.BACK -> "Press Back"
         ActionType.HOME -> "Press Home"
         ActionType.STOP -> "Stop the flow"
+        ActionType.SET_VAR -> "Set variable ${step.target.substringBefore('=').trim()}"
+        ActionType.READ_TEXT -> "Read an element's text into ${step.target.substringBefore('=').trim()}"
+        ActionType.READ_OCR -> "Read the screen text into ${step.target.substringBefore('=').trim()}"
     }
 
     // Engine timing, mirrored from AutomationEngine: every step except WAIT is followed by a 250 ms pause, a condition by 150 ms.
@@ -212,7 +218,7 @@ internal class Profiles(snap: AaiSnapshot) {
     fun all(): Collection<FlowProfile> = map.values
 }
 
-internal val EVENT_TRIGGERS = setOf(TriggerType.APP_OPENED, TriggerType.ELEMENT_APPEARS, TriggerType.TEXT_DETECTED)
+internal val EVENT_TRIGGERS = setOf(TriggerType.APP_OPENED, TriggerType.ELEMENT_APPEARS, TriggerType.TEXT_DETECTED) + TriggerType.entries.filter { it.system }
 
 /** True when the engine may start this flow by itself from an event. */
 internal fun Workflow.isEventDriven() = enabled && trigger in EVENT_TRIGGERS
@@ -222,4 +228,5 @@ internal fun Workflow.triggerWords(): String = when (trigger) {
     TriggerType.APP_OPENED -> "app opens"
     TriggerType.ELEMENT_APPEARS -> "element \"$triggerValue\" appears"
     TriggerType.TEXT_DETECTED -> "text \"$triggerValue\" is detected"
+    else -> trigger.label.lowercase()   // the phone's own events: charger, Wi-Fi, Bluetooth, places
 }

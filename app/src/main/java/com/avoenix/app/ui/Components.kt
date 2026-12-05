@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.avoenix.app.core.Core
 import com.avoenix.app.core.Engine
+import com.avoenix.app.core.Haptic
+import com.avoenix.app.core.Haptics
 import com.avoenix.app.core.EngineStatus
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,10 +112,11 @@ fun ListRow(
 
 @Composable
 fun SwitchRow(title: String, subtitle: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
     ListRow(
         title, subtitle, enabled = enabled,
         trailing = { AvSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled) },
-        onClick = { onChange(!checked) }
+        onClick = { Haptics.play(ctx, Haptic.TICK); onChange(!checked) }
     )
 }
 
@@ -234,8 +237,10 @@ fun fmtDuration(ms: Long): String {
 @Composable
 fun AvSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true) {
     val cs = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    val tap: ((Boolean) -> Unit)? = onCheckedChange?.let { cb -> { v: Boolean -> Haptics.play(ctx, Haptic.TICK); cb(v) } }
     Switch(
-        checked = checked, onCheckedChange = onCheckedChange, enabled = enabled,
+        checked = checked, onCheckedChange = tap, enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedThumbColor = cs.onPrimary, checkedTrackColor = cs.primary, checkedBorderColor = cs.primary,
             checkedIconColor = cs.primary,

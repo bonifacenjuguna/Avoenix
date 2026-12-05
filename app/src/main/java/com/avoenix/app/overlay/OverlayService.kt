@@ -21,6 +21,8 @@ import com.avoenix.app.R
 import com.avoenix.app.accessibility.AvoenixAccessibilityService
 import com.avoenix.app.capture.CaptureService
 import com.avoenix.app.core.*
+import com.avoenix.app.security.AuthGate
+import com.avoenix.app.security.AuthLevel
 import com.avoenix.app.ui.MainActivity
 
 /**
@@ -105,8 +107,10 @@ class OverlayService : Service(), OverlayHost {
                     shutdown(park = true)
                 }
             }
-            "screenshot" -> CaptureService.send(this, CaptureService.ACTION_SHOT)
-            "record" -> CaptureService.send(this, if (Core.recording.value) CaptureService.ACTION_REC_STOP else CaptureService.ACTION_REC_START)
+            // with the Avoenix lock and its guard on, starting a capture from the overlay asks for the fingerprint / face / screen lock first
+            "screenshot" -> AuthGate.require(this, "Overlay: take a screenshot") { CaptureService.send(this, CaptureService.ACTION_SHOT) }
+            "record" -> if (Core.recording.value) CaptureService.send(this, CaptureService.ACTION_REC_STOP)
+                        else AuthGate.require(this, "Overlay: start a recording") { CaptureService.send(this, CaptureService.ACTION_REC_START) }
             "observe" -> {
                 Core.observing.value = !Core.observing.value
                 Core.observationPaused.value = false
@@ -126,7 +130,11 @@ class OverlayService : Service(), OverlayHost {
         }
     }
 
-    override fun onRunWorkflow(id: String) = Core.emit(CoreEvent.RunWorkflow(id))
+    override fun onRunWorkflow(id: String) {
+        val w = Core.workflows.value.firstOrNull { it.id == id }
+        // a Protected flow always asks; any other flow asks only when the guard for the overlay and tiles is on
+        AuthGate.require(this, "Overlay: run \"${w?.name ?: "a flow"}\"", if (w?.guarded == true) AuthLevel.FLOW else AuthLevel.ENTRY) { Core.emit(CoreEvent.RunWorkflow(id)) }
+    }
     override fun onEmergencyStop() = Core.emit(CoreEvent.EmergencyStop)
 
     override fun onOpenApp(screen: String?) {

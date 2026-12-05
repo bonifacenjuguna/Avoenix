@@ -3,8 +3,8 @@ title: Privacy Policy
 summary: What Avoenix handles, where it stays, and what the few exceptions are.
 group: Privacy and data
 order: 1
-version: 1.1
-updated: 2026-12-04
+version: 1.2
+updated: 2026-12-05
 ---
 # Privacy Policy
 
@@ -41,12 +41,16 @@ The Google sign-in token is used once to prove who you are, checked with Google,
 
 ## 3. When the internet is used
 
-Only because of optional sign-in:
+Only because of optional sign-in, and the optional update check:
 
 - **Google:** your phone asks Google to sign you in. Avoenix checks Google's signature on the result on your phone.
 - **Avoenix server:** right after you sign in, the record in section 2 is sent to us. While you stay signed in, Avoenix sends a small "still here" update (at most every 6 hours) with your app version and display name.
 
-If you do not sign in, Avoenix sends nothing to us.
+- **GitHub (update check):** only when you tap *Check for updates*. Avoenix asks GitHub for two public files from the Avoenix project and, if you choose, downloads the new version. GitHub sees an ordinary web request (your IP address and a generic user agent), as with any website. Avoenix checks the file's SHA-256 and signing certificate on your phone before offering to install it, and never checks or installs by itself.
+
+If you do not sign in and do not check for updates, Avoenix sends nothing anywhere.
+
+**On your phone only:** the fingerprint, face and screen-lock check is done by Android, never by Avoenix. Reading text on the screen (text recognition) happens inside the app with no network. A place trigger compares your phone's position with a place you chose, on the phone, and drops the position at once. Flows, schedules and rules are stored encrypted.
 
 Google handles your data under its own policies. See [Google Sign-In](/google-signin) and [Third-party services](/third-party-services).
 

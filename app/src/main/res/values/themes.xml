@@ -5,7 +5,7 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <!-- Launch (splash) theme: the Avoenix logo centred on the app's own background. Follows the device by default. -->
+    <!-- Launch (splash) theme: the Avoenix logo (full colour, the same on every background) centred on the app's own background. Follows the device by default. -->
     <style name="Theme.Avoenix.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_bg</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
@@ -14,15 +14,26 @@
     <!-- One per in-app theme. Android 13+ lets the app pick the splash theme for the next launch (ui/SplashTheme.kt). -->
     <style name="Theme.Avoenix.Starting.Light" parent="Theme.Avoenix.Starting">
         <item name="windowSplashScreenBackground">@color/splash_bg_light</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
     </style>
     <style name="Theme.Avoenix.Starting.Dark" parent="Theme.Avoenix.Starting">
         <item name="windowSplashScreenBackground">@color/splash_bg_dark</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_white</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
     </style>
     <style name="Theme.Avoenix.Starting.Amoled" parent="Theme.Avoenix.Starting">
         <item name="windowSplashScreenBackground">@color/splash_bg_amoled</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo_white</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+    </style>
+    <!-- One flow button on the home-screen widget. -->
+    <style name="WidgetFlowButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:background">@drawable/bg_widget_btn</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">14sp</item>
     </style>
     <style name="Theme.Avoenix.Transparent" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowIsTranslucent">true</item>

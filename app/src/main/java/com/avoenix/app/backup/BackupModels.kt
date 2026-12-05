@@ -39,7 +39,9 @@ class ParsedBackup(
     val flows: List<ParsedFlow>,
     val settings: Map<String, Any>,
     /** Things that were left out on purpose (unknown settings from a newer version, values out of range). */
-    val warnings: List<String>
+    val warnings: List<String>,
+    /** Present when the file was signed (a shared flow). [SignatureInfo.valid] says whether it still matches. Null for an unsigned file. */
+    val signature: SignatureInfo? = null
 )
 
 /** Every way reading a backup can fail, each with wording that is safe to show the user. */

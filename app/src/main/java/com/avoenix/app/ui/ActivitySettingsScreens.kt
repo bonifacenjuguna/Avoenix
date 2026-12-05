@@ -43,6 +43,8 @@ fun ActivityScreen(vm: LibraryViewModel, onBack: () -> Unit, openItem: (MediaIte
     val mode = themeMode()
     val activity by Core.activity.collectAsStateWithLifecycle()
     val runs by Core.runs.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    var runDetail by remember { mutableStateOf<RunRecord?>(null) }
     val observations by Core.observations.collectAsStateWithLifecycle()
     val lib by vm.state.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
@@ -78,13 +80,23 @@ fun ActivityScreen(vm: LibraryViewModel, onBack: () -> Unit, openItem: (MediaIte
                     }
                 }
                 1 -> if (runs.isEmpty()) EmptyState(Icons.Outlined.AccountTree, "No flow runs", "Run a flow from Automate.")
-                else Group {
-                    runs.forEachIndexed { i, r ->
-                        if (i > 0) RowDivider()
-                        ListRow(r.workflowName, "${fmtTime(r.time)} · ${r.detail}", trailing = {
-                            StatusChip(if (r.success) "OK" else "Failed", if (r.success) Semantic.ok(mode) else Semantic.warn(mode))
-                        })
+                else Column {
+                    Group {
+                        runs.forEachIndexed { i, r ->
+                            if (i > 0) RowDivider()
+                            ListRow(r.workflowName, "${fmtTime(r.time)} · ${r.detail}" + if (r.steps.isNotEmpty()) " · ${r.steps.size} steps" else "", onClick = { runDetail = r }, trailing = {
+                                StatusChip(if (r.success) "OK" else "Failed", if (r.success) Semantic.ok(mode) else Semantic.warn(mode))
+                            })
+                        }
                     }
+                    Caption("Tap a run to see each step. The history is kept on this phone, encrypted, and holds no text read from the screen.")
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { shareRunLog(ctx, RunLog.export(runs, anonymise = true) { fmtTime(it) }) }, modifier = Modifier.weight(1f)) { Text("Share, names hidden") }
+                        OutlinedButton(onClick = { shareRunLog(ctx, RunLog.export(runs, anonymise = false) { fmtTime(it) }) }, modifier = Modifier.weight(1f)) { Text("Share with names") }
+                    }
+                    Caption("Shared text goes through the same redaction as the crash report: no emails, numbers or addresses.")
+                    runDetail?.let { RunDetailDialog(it) { runDetail = null } }
                 }
                 2 -> if (observations.isEmpty()) EmptyState(Icons.Outlined.Visibility, "No observations", "Start observation from the overlay.")
                 else Group {
@@ -181,16 +193,26 @@ fun SettingsScreen(go: (Dest) -> Unit) {
                     Icons.Outlined.Shield, onClick = { go(Dest.PERMISSIONS) })
                 RowDivider()
                 ListRow("Notifications", "What Avoenix shows, and notification rules", Icons.Outlined.NotificationsActive, onClick = { go(Dest.NOTIFICATIONS) })
+                RowDivider()
+                ListRow("Security and lock", if (Core.store.appLockEnabled) "Lock is on" else "Fingerprint, face or screen lock, encryption, emergency stop", Icons.Outlined.Lock, onClick = { go(Dest.SECURITY) })
             }
 
             SectionHeader("Your data")
             Group {
                 ListRow("Backup and restore", "Save or bring back flows and settings", Icons.Outlined.SettingsBackupRestore, onClick = { go(Dest.BACKUP) })
+                RowDivider()
+                ListRow("Automatic backups", if (Core.store.autoBackupOn) "On" else "Off", Icons.Outlined.Backup, onClick = { go(Dest.AUTO_BACKUP) })
             }
 
             SectionHeader("Support")
             Group {
                 ListRow("Help", "Getting started and troubleshooting", Icons.Outlined.Lightbulb, onClick = { go(Dest.HELP) })
+                RowDivider()
+                ListRow("Keep Avoenix running", "Battery settings that stop flows from being cut off", Icons.Outlined.BatteryChargingFull, onClick = { go(Dest.RELIABILITY) })
+                RowDivider()
+                ListRow("Check for updates", "Only when you ask. Verified before you install", Icons.Outlined.SystemUpdate, onClick = { go(Dest.UPDATES) })
+                RowDivider()
+                ListRow("Replay the tour", "A short walk through Avoenix", Icons.Outlined.Lightbulb, onClick = { TourNav.show() })
                 RowDivider()
                 ListRow("Developer", "Crash report, diagnostics, event log", DevCodeIcon, onClick = { go(Dest.DEVELOPER) })
                 RowDivider()
@@ -266,6 +288,29 @@ fun AppearanceScreen(onBack: () -> Unit) {
                     SwitchRow("Match device", "Follows your phone's light or dark mode", matchDevice) { on -> applyTheme(if (on) ThemeMode.SYSTEM else shown) }
                 }
                 Caption(if (matchDevice) "Turn off Match device to choose a look." else "Swipe left or right to change the look.")
+
+                SectionHeader("Haptics")
+                var hapticsOn by remember { mutableStateOf(Core.store.hapticsOn) }
+                var level by remember { mutableStateOf(Core.store.hapticsLevel) }
+                Group {
+                    SwitchRow("Haptic feedback", "A small vibration for taps and finished flows", hapticsOn) { on ->
+                        hapticsOn = on; Core.store.hapticsOn = on
+                    }
+                    if (hapticsOn) {
+                        RowDivider()
+                        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf(1 to "Light", 2 to "Medium", 3 to "Strong").forEach { (n, label) ->
+                                val pick = { level = n; Core.store.hapticsLevel = n; com.avoenix.app.core.Haptics.play(ctx, com.avoenix.app.core.Haptic.CLICK, n) }
+                                val pad = PaddingValues(horizontal = 4.dp)
+                                if (level == n) Button(onClick = pick, modifier = Modifier.weight(1f), contentPadding = pad) { Text(label, maxLines = 1, softWrap = false) }
+                                else OutlinedButton(onClick = pick, modifier = Modifier.weight(1f), contentPadding = pad) { Text(label, maxLines = 1, softWrap = false) }
+                            }
+                        }
+                        RowDivider()
+                        ListRow("Try it", "Plays the finished-flow pattern", onClick = { com.avoenix.app.core.Haptics.play(ctx, com.avoenix.app.core.Haptic.SUCCESS) })
+                    }
+                }
+                HelpLink("haptics", "About haptic feedback")
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -332,4 +377,44 @@ private fun ThemePreview(t: Tokens.Set, modifier: Modifier) {
             repeat(4) { j -> Box(Modifier.size(width = if (j == 0) 36.dp else 18.dp, height = 18.dp).clip(CircleShape).background(Color(if (j == 0) t.accent else t.raisedHigh))) }
         }
     }
+}
+
+
+/** Every step of one run: what it was, how it went and how long it took. Never shows variable values or text read from the screen. */
+@Composable
+private fun RunDetailDialog(r: RunRecord, onClose: () -> Unit) {
+    val mode = themeMode()
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(r.workflowName, maxLines = 2) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("${fmtTime(r.time)} · ${if (r.success) "Succeeded" else "Failed"}", style = MaterialTheme.typography.bodyMedium)
+                if (r.detail.isNotBlank()) Text(r.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (r.steps.isEmpty()) Text("This run was recorded before step details were kept.", style = MaterialTheme.typography.bodySmall)
+                r.steps.forEachIndexed { i, s ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}.", Modifier.width(26.dp), style = MaterialTheme.typography.bodySmall)
+                        Column(Modifier.weight(1f)) {
+                            Text(s.label, style = MaterialTheme.typography.bodyMedium)
+                            Text("${s.ms} ms", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        StatusChip(RunLog.resultWord(s.result).lowercase(), when (s.result) { 1 -> Semantic.ok(mode); 2 -> Semantic.danger(mode); else -> Semantic.warn(mode) })
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } }
+    )
+}
+
+private fun shareRunLog(ctx: android.content.Context, text: String) {
+    runCatching {
+        val dir = java.io.File(ctx.cacheDir, "share").apply { mkdirs() }
+        val f = java.io.File(dir, "avoenix-run-history.txt").apply { writeText(text) }
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+        ctx.startActivity(android.content.Intent.createChooser(
+            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share run history"))
+    }.onFailure { android.widget.Toast.makeText(ctx, "Could not share the run history.", android.widget.Toast.LENGTH_SHORT).show() }
 }

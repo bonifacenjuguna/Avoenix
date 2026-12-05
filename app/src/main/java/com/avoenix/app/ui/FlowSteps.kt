@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.avoenix.app.automation.AutomationEngine
+import com.avoenix.app.automation.SystemTriggers
 import com.avoenix.app.core.*
 import java.util.UUID
 
@@ -60,17 +61,27 @@ internal class FlowHost(
 internal fun TriggerType.phrase() = when (this) {
     TriggerType.MANUAL -> "I press Run"; TriggerType.APP_OPENED -> "An app opens"
     TriggerType.ELEMENT_APPEARS -> "An element appears"; TriggerType.TEXT_DETECTED -> "Some text appears"
+    TriggerType.CHARGING_STARTED -> "I plug in the charger"; TriggerType.CHARGING_STOPPED -> "I unplug the charger"
+    TriggerType.WIFI_CONNECTED -> "Wi-Fi connects"; TriggerType.WIFI_DISCONNECTED -> "Wi-Fi disconnects"
+    TriggerType.BLUETOOTH_CONNECTED -> "Bluetooth connects"; TriggerType.BLUETOOTH_DISCONNECTED -> "Bluetooth disconnects"
+    TriggerType.LOCATION_ARRIVE -> "I arrive at a place"; TriggerType.LOCATION_LEAVE -> "I leave a place"
 }
 
 internal fun ConditionType.phrase() = when (this) {
     ConditionType.ELEMENT_EXISTS -> "Something is on screen"; ConditionType.ELEMENT_MISSING -> "Something is not on screen"
     ConditionType.TEXT_EQUALS -> "A text is exactly…"; ConditionType.TEXT_CONTAINS -> "A text contains…"; ConditionType.APP_ACTIVE -> "An app is in front"
+    ConditionType.VAR_EQUALS -> "A variable equals…"; ConditionType.VAR_CONTAINS -> "A variable contains…"
+    ConditionType.VAR_GREATER -> "A variable is greater than…"; ConditionType.VAR_LESS -> "A variable is less than…"
 }
+
+private val ConditionType.isVar get() = name.startsWith("VAR_")
+private fun cleanName(s: String) = s.filter { it.isLetterOrDigit() || it == '_' }.take(24)
 
 internal fun ActionType.phrase() = when (this) {
     ActionType.CLICK -> "Tap something"; ActionType.SCROLL_FORWARD -> "Scroll forward"; ActionType.SCROLL_BACKWARD -> "Scroll back"
     ActionType.WAIT -> "Wait a moment"; ActionType.LAUNCH_APP -> "Open an app"; ActionType.SCREENSHOT -> "Take a screenshot"
     ActionType.NOTIFY -> "Show a message"; ActionType.BACK -> "Go back"; ActionType.HOME -> "Go home"; ActionType.STOP -> "Stop the flow"
+    ActionType.SET_VAR -> "Set a variable"; ActionType.READ_TEXT -> "Read an element's text"; ActionType.READ_OCR -> "Read the words on screen"
 }
 
 private fun fmtMs(raw: String): String {
@@ -146,6 +157,66 @@ private fun TextWord(
     }
 }
 
+/** A word that opens the place chooser (name, position, size) for the "I arrive at / leave" triggers. */
+@Composable
+private fun PlaceWord(value: String, onValue: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val place = Place.parse(value)
+    Word(place?.let { it.name.ifBlank { "a chosen place" } } ?: "choose a place", warn = place == null) { open = true }
+    if (open) PlaceDialog(place, onDismiss = { open = false }) { onValue(it.encode()); open = false }
+}
+
+@Composable
+private fun PlaceDialog(initial: Place?, onDismiss: () -> Unit, onSave: (Place) -> Unit) {
+    val ctx = LocalContext.current
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var lat by remember { mutableStateOf(initial?.let { "%.5f".format(java.util.Locale.US, it.lat) } ?: "") }
+    var lng by remember { mutableStateOf(initial?.let { "%.5f".format(java.util.Locale.US, it.lng) } ?: "") }
+    var radius by remember { mutableStateOf((initial?.radiusM ?: Place.DEFAULT_RADIUS).toFloat()) }
+    var note by remember { mutableStateOf("") }
+    var hasPerm by remember { mutableStateOf(SystemTriggers.hasLocationPermission(ctx)) }
+
+    fun useHere() {
+        val l = SystemTriggers.lastKnown(ctx)
+        if (l == null) note = "No location is known yet. Open a maps app for a moment, then try again."
+        else { lat = "%.5f".format(java.util.Locale.US, l.latitude); lng = "%.5f".format(java.util.Locale.US, l.longitude); note = "Using your last known location." }
+    }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        hasPerm = r.values.any { it } || SystemTriggers.hasLocationPermission(ctx)
+        if (hasPerm) useHere() else note = "Location permission was not given."
+    }
+    val parsed = Place.parse("$lat,$lng,${radius.toInt()}|$name")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose a place") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("The place is compared with your phone's location on the phone. It is saved only inside this flow and never sent anywhere.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(lat, { lat = it.filter { c -> c.isDigit() || c == '.' || c == '-' }.take(11) }, label = { Text("Latitude") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(lng, { lng = it.filter { c -> c.isDigit() || c == '.' || c == '-' }.take(11) }, label = { Text("Longitude") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = {
+                    if (SystemTriggers.hasLocationPermission(ctx)) useHere()
+                    else ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                }, modifier = Modifier.fillMaxWidth()) { Text("Use my current location") }
+                Text("Size: ${radius.toInt()} m around the place", style = MaterialTheme.typography.bodyMedium)
+                Slider(radius, { radius = it }, valueRange = Place.MIN_RADIUS.toFloat()..1000f)
+                if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    if (hasPerm) "For this to start by itself while Avoenix is in the background, set the app's location permission to \"Allow all the time\"."
+                    else "Location permission is needed for this trigger to start by itself.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                TextButton(onClick = {
+                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("Open the app's permission settings") }
+            }
+        },
+        confirmButton = { TextButton(enabled = parsed != null, onClick = { parsed?.let(onSave) }) { Text("Done") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
 /** The app picker: supported apps, plus a row that adds one without leaving the editor. */
 @Composable
 private fun AppWord(pkg: String, h: FlowHost, fallback: String = "", blank: String = "choose an app", onPick: (String) -> Unit) {
@@ -179,6 +250,12 @@ private fun NodeSentence(n: FlowNode, h: FlowHost) {
                         Plain("When the text"); TextWord(n.value, "…", "Text to detect", true) { h.onNode(n.copy(value = it)) }
                         type("is seen"); Plain("in"); app()
                     }
+                    TriggerType.CHARGING_STARTED, TriggerType.CHARGING_STOPPED, TriggerType.WIFI_CONNECTED, TriggerType.WIFI_DISCONNECTED,
+                    TriggerType.BLUETOOTH_CONNECTED, TriggerType.BLUETOOTH_DISCONNECTED -> { Plain("When"); type(n.trigger.phrase()) }
+                    TriggerType.LOCATION_ARRIVE, TriggerType.LOCATION_LEAVE -> {
+                        Plain("When"); type(if (n.trigger == TriggerType.LOCATION_ARRIVE) "I arrive at" else "I leave")
+                        PlaceWord(n.value) { h.onNode(n.copy(value = it)) }
+                    }
                 }
             }
             NodeKind.CONDITION -> {
@@ -186,7 +263,7 @@ private fun NodeSentence(n: FlowNode, h: FlowHost) {
                 fun set(x: Condition) = h.onNode(n.copy(condition = x))
                 val type: @Composable (String) -> Unit = { t ->
                     PickWord(t, ConditionType.entries, { it.phrase() }) { nt ->
-                        set(c.copy(type = nt, value = if ((nt == ConditionType.APP_ACTIVE) != (c.type == ConditionType.APP_ACTIVE)) "" else c.value))
+                        set(c.copy(type = nt, value = if ((nt == ConditionType.APP_ACTIVE) != (c.type == ConditionType.APP_ACTIVE) || nt.isVar != c.type.isVar) "" else c.value))
                     }
                 }
                 Plain("If")
@@ -200,6 +277,13 @@ private fun NodeSentence(n: FlowNode, h: FlowHost) {
                         TextWord(c.value, "…", "Text", true) { set(c.copy(value = it)) }
                     }
                     ConditionType.APP_ACTIVE -> { AppWord(c.value, h, meta.targetPackage) { set(c.copy(value = it)) }; type("is in front") }
+                    ConditionType.VAR_EQUALS, ConditionType.VAR_CONTAINS, ConditionType.VAR_GREATER, ConditionType.VAR_LESS -> {
+                        val nm = c.value.substringBefore('=', ""); val ex = c.value.substringAfter('=', "")
+                        Plain("the variable")
+                        TextWord(nm, "name", "Variable name (letters, digits, _)", true) { set(c.copy(value = cleanName(it) + "=" + ex)) }
+                        type(when (c.type) { ConditionType.VAR_EQUALS -> "equals"; ConditionType.VAR_CONTAINS -> "contains"; ConditionType.VAR_GREATER -> "is greater than"; else -> "is less than" })
+                        TextWord(ex, "a value", "Value to compare with. {other} uses another variable.", true) { set(c.copy(value = nm + "=" + it)) }
+                    }
                 }
             }
             NodeKind.ACTION -> {
@@ -223,6 +307,21 @@ private fun NodeSentence(n: FlowNode, h: FlowHost) {
                     ActionType.BACK -> type("Go back")
                     ActionType.HOME -> type("Go home")
                     ActionType.STOP -> type("Stop the flow")
+                    ActionType.SET_VAR -> {
+                        val nm = s.target.substringBefore('=', ""); val vl = s.target.substringAfter('=', "")
+                        type("Set"); TextWord(nm, "a variable", "Variable name (letters, digits, _)", true) { set(s.copy(target = cleanName(it) + "=" + vl)) }
+                        Plain("to")
+                        TextWord(vl, "a value", "Value. {other} uses another variable; {n}+1 counts up.", false, max = 120) { set(s.copy(target = nm + "=" + it)) }
+                    }
+                    ActionType.READ_TEXT -> {
+                        val nm = s.target.substringBefore('=', ""); val sel = s.target.substringAfter('=', "")
+                        type("Read the text of"); TextWord(sel, "an element", "Label, text or view id of the element", true) { set(s.copy(target = nm + "=" + it)) }
+                        Plain("into"); TextWord(nm, "a variable", "Variable name (letters, digits, _)", true) { set(s.copy(target = cleanName(it) + "=" + sel)) }
+                    }
+                    ActionType.READ_OCR -> {
+                        type("Read the words on screen into")
+                        TextWord(s.target.substringBefore('='), "a variable", "Variable name (letters, digits, _)", true) { set(s.copy(target = cleanName(it))) }
+                    }
                 }
             }
         }

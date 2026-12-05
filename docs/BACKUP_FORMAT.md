@@ -10,9 +10,10 @@ manifest.json
 settings/settings.json        (only when settings are included)
 workflows/001.json            (one file per flow, numbered, only when flows are included)
 workflows/002.json
+signature.json                (only a shared flow file, v0.0.3 and newer; see section 1a)
 ```
 
-Only these names are valid (`manifest.json`, `settings/settings.json`, `workflows/NNN.json` with 3 to 5 digits).
+Only these names are valid (`manifest.json`, `settings/settings.json`, `workflows/NNN.json` with 3 to 5 digits, and `signature.json`).
 Any other name, any `..`, backslash or leading `/` makes the package invalid. Packages are read **in memory**;
 nothing is ever extracted to disk.
 
@@ -39,9 +40,30 @@ nothing is ever extracted to disk.
 * Unknown extra fields are ignored, so newer writers can add fields without breaking readers (forward compatibility).
 * Every file listed must exist with the exact size and SHA-256; a file that is present but not listed is refused.
 
+### signature.json (optional, added in v0.0.3)
+
+Written when a single flow is shared from its menu (*Share...*). It is **not** listed in the manifest, because it signs the manifest.
+
+```json
+{
+  "alg": "ECDSA-P256-SHA256",
+  "pub": "<Base64, the signer's public key in X.509 form>",
+  "sig": "<Base64, the signature over the exact bytes of manifest.json>",
+  "signer": "3F:A2:...",                // the first 10 bytes of SHA-256(pub), hex, colon-separated
+  "name": "Ann"                          // optional, up to 60 characters, chosen by the sender
+}
+```
+
+* The manifest lists the SHA-256 of every flow, so changing any flow after signing fails the checksum, and moving the signature onto another file fails the signature check.
+* The key is made inside the sender's Android Keystore and never leaves it. The file carries only the public key.
+* A signature proves the file was not changed after signing and comes from the holder of that key. It does **not** prove who that person is: the app shows the fingerprint,
+  remembers keys the person chose to trust and calls any other key a **new signer**.
+* A file with a missing or foreign `alg` is read as unsigned. A signature that does not verify is shown as "does not match" and is never trusted.
+* Older versions (v0.0.2 and earlier) refuse a file with a `signature.json` entry as having an unknown file name. Unsigned files are unchanged.
+
 ### workflows/NNN.json
 
-The flow exactly as Avoenix stores it (`Workflow.toJson()`): `id`, `name`, `steps`, `branches`, `graph`, `tags`, `folder`, ...
+The flow exactly as Avoenix stores it (`Workflow.toJson()`): `id`, `name`, `steps`, `branches`, `graph`, `tags`, `folder`, and from v0.0.3 the optional `grd` (Protected) and `fav` (starred). Older readers ignore those two.
 A restore requires `id`, `name`, `steps`, `branches`, and that the running app can load it.
 
 ### settings/settings.json
@@ -89,8 +111,14 @@ Use a password for anything you send to other people.
 
 ## 5. Never included
 
-Screenshots and recordings, collected observations, run and activity history, crash logs, engine switches
+Screenshots and recordings, collected observations, run and activity history, flow version history, crash logs, the saved backup password, signing keys, the encryption key, engine switches
 (Android permissions cannot travel between devices), search history, one-time hints, anything secret (the app stores none).
+
+## 5a. Backups and encryption on the device
+
+From v0.0.3 the phone keeps flows, schedules, notification rules and history encrypted in its own storage. A backup is always built from the readable
+form, so it is the same file as before and restores on any version; protecting it with a password (section 2) is what encrypts the file itself.
+Automatic backups use the same format, are named `avoenix-auto-YYYY-MM-DD-HHmm.avx`, and see [SECURITY_AND_LOCK.md](SECURITY_AND_LOCK.md) and [SHARING_BACKUPS_UPDATES.md](SHARING_BACKUPS_UPDATES.md).
 
 ## 6. Compatibility rules for future versions
 

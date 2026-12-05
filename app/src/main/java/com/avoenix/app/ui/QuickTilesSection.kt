@@ -61,9 +61,10 @@ fun QuickTilesSection() {
         }
     }
     Caption(
-        if (canAsk) "Tap a tile to add it to your panel. Android will ask you to confirm. If a tile says Added but you removed it, tap it again: Android re-checks and offers to add it."
+        if (canAsk) "Tap a tile to add it to your panel."
         else "Pull the panel down, tap the pencil, and drag the Avoenix tiles into it."
     )
+    HelpLink("tiles", "About quick tiles")
 }
 
 @Composable

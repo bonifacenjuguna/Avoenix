@@ -110,6 +110,11 @@ fun AccountScreen(onBack: () -> Unit) {
     var confirmUnlink by remember { mutableStateOf<Provider?>(null) }
     var confirmSignOut by remember { mutableStateOf(false) }
     var confirmServerDelete by remember { mutableStateOf(false) }
+    // signing out or removing the server record can ask for the fingerprint / face / screen lock again, if the person chose that in Security
+    fun accountStepUp(reason: String, go: () -> Unit) {
+        val a = com.avoenix.app.security.Biometrics.activityOf(ctx)
+        if (a != null) com.avoenix.app.security.AppLock.stepUp(a, com.avoenix.app.security.StepUp.ACCOUNT, reason, go) else go()
+    }
     var showMemberSince by remember { mutableStateOf(false) }
     var photoSheet by remember { mutableStateOf(false) }
     var photoBusy by remember { mutableStateOf(false) }
@@ -152,7 +157,7 @@ fun AccountScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "When you sign in, Avoenix counts the sign-in on its website: your Google name and email, an install ID, your phone model and the app version. Your flows, files and recordings are never sent.",
+                    "Signing in shares only your Google name, email and phone details with Avoenix. Your flows and files are never sent.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                 )
@@ -259,7 +264,7 @@ fun AccountScreen(onBack: () -> Unit) {
         title = { Text("Remove your record?") },
         text = { Text("This deletes your name, email and install details from the Avoenix server. Your profile on this phone stays. Signing in again adds you back.") },
         confirmButton = {
-            TextButton(onClick = { confirmServerDelete = false; scope.launch { report(Accounts.deleteServerData(ctx)) } }) {
+            TextButton(onClick = { confirmServerDelete = false; accountStepUp("Remove your record from Avoenix servers") { scope.launch { report(Accounts.deleteServerData(ctx)) } } }) {
                 Text("Remove", color = MaterialTheme.colorScheme.error)
             }
         },
@@ -272,7 +277,7 @@ fun AccountScreen(onBack: () -> Unit) {
         title = { Text("Sign out?") },
         text = { Text("Your profile stays on this phone. Sign back in any time.") },
         confirmButton = {
-            TextButton(onClick = { confirmSignOut = false; scope.launch { report(Accounts.signOut(ctx)) } }) {
+            TextButton(onClick = { confirmSignOut = false; accountStepUp("Sign out of Avoenix") { scope.launch { report(Accounts.signOut(ctx)) } } }) {
                 Text("Sign out", color = MaterialTheme.colorScheme.error)
             }
         },

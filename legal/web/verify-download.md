@@ -3,12 +3,14 @@ title: Download and verify
 summary: How to install Avoenix safely and check that your file is genuine and unchanged.
 group: Start here
 order: 4
-version: 1.1
-updated: 2026-12-04
+version: 1.2
+updated: 2026-12-05
 ---
 # Download and verify
 
 Avoenix needs powerful permissions, so it is worth five minutes to be sure the file you install is the real one.
+
+**Already have Avoenix v0.0.3 or newer?** Settings, then *Check for updates*, does the checks below for you on the phone, only when you tap it: the download must come from the Avoenix releases page, match the published SHA-256, be the Avoenix package at the listed version and be signed with the same certificate as the app you have. If any check fails the file is deleted and nothing is installed. Your flows and settings are kept when you update.
 
 ## Before you start
 

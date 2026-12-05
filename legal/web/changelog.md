@@ -3,12 +3,25 @@ title: Legal changelog
 summary: Every change to Avoenix's terms and policies, newest first.
 group: Support
 order: 4
-version: 1.3
-updated: 2026-12-04
+version: 1.4
+updated: 2026-12-05
 ---
 # Legal changelog
 
 Each entry says what changed and when. Minor wording fixes are not listed.
+
+## 2026-12-05, lock, encryption, update check and new triggers (version 1.4)
+
+**This adds features that handle data on your phone. Nothing new is sent to us.** The only new internet use is an optional request to GitHub when you tap *Check for updates*.
+
+- **New:** an app lock and Protected flows (your fingerprint, face or screen lock, checked by Android, never by Avoenix); your stored flows, schedules, rules and histories are encrypted on the phone with a key in the Android Keystore.
+- **New:** flow triggers for the charger, Wi-Fi, Bluetooth and places. A place trigger uses location permission, only when you set one; the position is compared on the phone and never stored or sent. Bluetooth and Wi-Fi triggers read only "connected" or "disconnected".
+- **New:** a step that reads the words on the screen with text recognition built into the app (no network), only in your Supported Apps and only when a flow asks. The accessibility service can now take that screenshot and see the volume keys (to stop a running flow).
+- **New:** automatic backups (optionally copied to a folder you pick, only when password-protected), a backup password you can remember behind your fingerprint, and signed single-flow sharing with a safety review. Run history and flow version history are now kept on the phone, encrypted.
+- **New:** *Check for updates* asks GitHub for two public files only when you tap it, and checks the download's SHA-256, package, version and signing certificate on your phone before offering to install it.
+- **New permissions:** fingerprint or face (`USE_BIOMETRIC`), vibration, network state, nearby devices, location, and install apps (to hand a verified update to Android). Each is used only for the feature named in Permissions explained.
+- **Also:** a new logo.
+- Updated documents: Permissions explained, Data Avoenix handles, Privacy Policy, Security, Backup and restore data, Third-party services, Accessibility service disclosure, Retention and deletion, Privacy at a glance, Privacy and permissions FAQ, Download and verify.
 
 ## 2026-12-04, download page always shows the current file (version 1.3)
 

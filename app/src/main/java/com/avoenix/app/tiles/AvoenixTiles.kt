@@ -52,6 +52,11 @@ abstract class AvoenixTile : TileService() {
 
     /** Closes the shade, then lets the stop-over activity do [what] with the screen free. */
     protected fun collapseAnd(what: String) {
+        // on a locked phone, with the Avoenix lock and its guard on, the tile first asks for the phone to be unlocked
+        if (isLocked && Core.store.appLockEnabled && Core.store.guardEntryPoints) unlockAndRun { launchCollapse(what) } else launchCollapse(what)
+    }
+
+    private fun launchCollapse(what: String) {
         val i = TileActionActivity.intent(this, what)
         if (Build.VERSION.SDK_INT >= 34) {
             startActivityAndCollapse(PendingIntent.getActivity(this, what.hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

@@ -3,8 +3,8 @@ title: Automation and control disclaimer
 summary: Avoenix can tap and press things for you. This explains the risks and the safeguards.
 group: Agreements
 order: 3
-version: 1.0
-updated: 2026-11-30
+version: 1.1
+updated: 2026-12-05
 ---
 # Automation and control disclaimer
 
@@ -22,7 +22,10 @@ Avoenix can act on your screen for you. That is useful and it has risks. Please 
 
 - Flows have guarded steps, branches, a timeout and run limits. Unattended triggers use shared safety checks.
 - Notification rules have cooldowns, rate limits, a quiet window, a loop breaker and a rule that only one triggered flow runs at a time.
-- **Emergency stop** is available from Home and from the overlay while a flow runs.
+- **Emergency stop** is available from Home and from the overlay while a flow runs, and by shaking the phone firmly or pressing both volume keys.
+- Flows can be marked **Protected**, so editing or running one by hand asks for your fingerprint, face or screen lock. A flow you have switched on still starts by itself from its schedule, rule or trigger, because nobody is there to ask.
+- Flows can now start from the charger, Wi-Fi, Bluetooth and places, and can use variables and conditions. These make flows more capable and more able to run when you do not expect it: test them before you rely on them.
+- When you import a flow, Avoenix shows who signed it and a plain-words safety review. The review points things out; it cannot prove a flow is safe.
 - Accessibility only works in apps you select, and password fields are never read.
 - You can switch every engine off from the Permission Centre.
 

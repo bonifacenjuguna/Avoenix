@@ -146,19 +146,23 @@ data class FlowGraph(
         // loops can only exist if a node can reach itself
         nodes.forEach { n -> if (edges.any { it.from == n.id && n.id in reachableFrom(it.to) }) { out += FlowIssue(n.id, "${title(n)} is part of a loop. Loops are not supported."); return@forEach } }
 
-        val needsApp = w.allSteps().any { it.action in A11Y_ACTIONS } || w.hasConditions() || t.trigger != TriggerType.MANUAL
+        val needsApp = w.allSteps().any { it.action in A11Y_ACTIONS } || w.hasConditions() || (t.trigger != TriggerType.MANUAL && !t.trigger.system)
         if (needsApp && w.targetPackage.isBlank()) out += FlowIssue(t.id, "Choose the app this flow works with.")
         else if (w.targetPackage.isNotBlank() && w.targetPackage !in supportedApps) out += FlowIssue(t.id, "The target app is not in Supported Apps.")
 
         for (n in nodes) when (n.kind) {
-            NodeKind.TRIGGER ->
+            NodeKind.TRIGGER -> {
                 if ((n.trigger == TriggerType.ELEMENT_APPEARS || n.trigger == TriggerType.TEXT_DETECTED) && n.value.isBlank())
                     out += FlowIssue(n.id, if (n.trigger == TriggerType.TEXT_DETECTED) "Enter the text to detect." else "Enter the label of the element to wait for.")
+                if ((n.trigger == TriggerType.LOCATION_ARRIVE || n.trigger == TriggerType.LOCATION_LEAVE) && Place.parse(n.value) == null)
+                    out += FlowIssue(n.id, "Choose the place for this trigger.")
+            }
             NodeKind.CONDITION -> {
                 val c = n.condition
                 if (c == null) out += FlowIssue(n.id, "This condition is not configured.")
                 else {
-                    if (c.type != ConditionType.APP_ACTIVE && c.value.isBlank()) out += FlowIssue(n.id, "Enter the label or text to check.")
+                    if (c.type.name.startsWith("VAR_")) { if (FlowVars.split(c.value) == null) out += FlowIssue(n.id, "Enter a variable name and the value to compare it with.") }
+                    else if (c.type != ConditionType.APP_ACTIVE && c.value.isBlank()) out += FlowIssue(n.id, "Enter the label or text to check.")
                     if (c.type == ConditionType.APP_ACTIVE && c.value.isBlank() && w.targetPackage.isBlank()) out += FlowIssue(n.id, "Choose which app to check.")
                 }
                 if (next(n.id, 0) == null) out += FlowIssue(n.id, "Connect the Yes path of this condition.")
@@ -171,6 +175,9 @@ data class FlowGraph(
                     ActionType.CLICK -> if (s.target.isBlank()) out += FlowIssue(n.id, "Enter the label, text or id of the element to click.")
                     ActionType.WAIT -> { val ms = s.target.toLongOrNull(); if (ms == null || ms < 0 || ms > 60_000) out += FlowIssue(n.id, "Wait must be a number of milliseconds from 0 to 60000.") }
                     ActionType.LAUNCH_APP -> if (s.target.isBlank() && w.targetPackage.isBlank()) out += FlowIssue(n.id, "Choose the app to launch.")
+                    ActionType.SET_VAR -> if (FlowVars.split(s.target) == null) out += FlowIssue(n.id, "Enter a variable name and a value, like count = 0.")
+                    ActionType.READ_TEXT -> { val sp = FlowVars.split(s.target); if (sp == null || sp.second.isBlank()) out += FlowIssue(n.id, "Enter the element to read and the variable to put its text in.") }
+                    ActionType.READ_OCR -> if (!FlowVars.isValidName(s.target.substringBefore('=').trim())) out += FlowIssue(n.id, "Enter the variable to put the screen text in.")
                     else -> {}
                 }
             }
@@ -197,7 +204,7 @@ data class FlowGraph(
         const val NODE_W = 168f
         const val NODE_H = 64f
         const val MARGIN = 40f
-        val A11Y_ACTIONS = setOf(ActionType.CLICK, ActionType.SCROLL_FORWARD, ActionType.SCROLL_BACKWARD, ActionType.BACK, ActionType.HOME)
+        val A11Y_ACTIONS = setOf(ActionType.CLICK, ActionType.SCROLL_FORWARD, ActionType.SCROLL_BACKWARD, ActionType.BACK, ActionType.HOME, ActionType.READ_TEXT, ActionType.READ_OCR)
 
         fun newId(): String = UUID.randomUUID().toString().take(8)
 
