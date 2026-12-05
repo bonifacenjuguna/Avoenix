@@ -14,8 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.avoenix.app.aai.AaiFinding
+import com.avoenix.app.aai.AaiService
 import com.avoenix.app.automation.AutomationEngine
 import com.avoenix.app.core.*
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 @Composable
@@ -70,6 +73,9 @@ fun AutomationStudioScreen() {
     var tagFilter by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<Pair<FlowDialog, Workflow>?>(null) }
     var templateMenu by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Smart Analysis looks a flow over before it is switched on; this holds the flow and what it found while the person decides.
+    var review by remember { mutableStateOf<Pair<Workflow, List<AaiFinding>>?>(null) }
 
     val folders = flows.map { it.folder }.filter { it.isNotBlank() }.distinct().sorted()
     val tags = flows.flatMap { it.tags }.distinct().sorted()
@@ -161,7 +167,10 @@ fun AutomationStudioScreen() {
                                     if (on) {
                                         val err = AutomationEngine.validate(w, requireEnabledEngine = false)
                                         if (err != null) Toast.makeText(ctx, "Cannot enable: $err", Toast.LENGTH_LONG).show()
-                                        else { AutomationEngine.resetRunCounts(); Core.saveWorkflow(w.copy(enabled = true)) }
+                                        else scope.launch {
+                                            val found = runCatching { AaiService.preflight(ctx, w) }.getOrDefault(emptyList())   // the check must never stop a flow being switched on
+                                            if (found.isEmpty()) { AutomationEngine.resetRunCounts(); Core.saveWorkflow(w.copy(enabled = true)) } else review = w to found
+                                        }
                                     } else Core.saveWorkflow(w.copy(enabled = false))
                                 })
                             }
@@ -186,6 +195,7 @@ fun AutomationStudioScreen() {
                                     DropdownMenuItem(text = { Text("Duplicate") }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = { menu = false; Core.duplicateWorkflow(w.id) })
                                     DropdownMenuItem(text = { Text("Move to folder") }, leadingIcon = { Icon(Icons.Outlined.Folder, null) }, onClick = { menu = false; dialog = FlowDialog.FOLDER to w })
                                     DropdownMenuItem(text = { Text("Edit tags") }, leadingIcon = { Icon(Icons.Outlined.Sell, null) }, onClick = { menu = false; dialog = FlowDialog.TAGS to w })
+                                    DropdownMenuItem(text = { Text("Analyse") }, leadingIcon = { Icon(Icons.Outlined.Insights, null) }, onClick = { menu = false; AaiNav.open(w.id) })
                                     DropdownMenuItem(text = { Text("Info") }, leadingIcon = { Icon(Icons.Outlined.Info, null) }, onClick = { menu = false; dialog = FlowDialog.INFO to w })
                                     DropdownMenuItem(text = { Text("Delete", color = MaterialTheme.colorScheme.error) }, leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) }, onClick = { menu = false; dialog = FlowDialog.DELETE to w })
                                 }
@@ -197,6 +207,32 @@ fun AutomationStudioScreen() {
 
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    review?.let { (w, found) ->
+        val close = { review = null }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text("Check before turning on \"${w.name}\"") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    found.take(3).forEach { f ->
+                        Column {
+                            Text(f.title, style = MaterialTheme.typography.titleSmall)
+                            Text(f.suggestions.firstOrNull() ?: f.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (found.size > 3) Text("and ${found.size - 3} more", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { close(); AutomationEngine.resetRunCounts(); Core.saveWorkflow(w.copy(enabled = true)) }) { Text("Turn on anyway") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { close(); AaiNav.open(w.id) }) { Text("Details") }
+                    TextButton(onClick = close) { Text("Cancel") }
+                }
+            }
+        )
     }
 
     dialog?.let { (kind, w) ->

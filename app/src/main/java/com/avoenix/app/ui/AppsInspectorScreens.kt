@@ -2,6 +2,14 @@ package com.avoenix.app.ui
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.util.LruCache
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,6 +39,27 @@ private fun loadApps(ctx: Context): List<AppEntry> {
         .filter { it.pkg != ctx.packageName }
         .distinctBy { it.pkg }
         .sortedBy { it.label.lowercase() }
+}
+
+/** App icons are loaded off the main thread and kept in memory so scrolling the list stays smooth. */
+private val iconCache = LruCache<String, Bitmap>(160)
+
+@Composable
+fun SupportedAppIcon(pkg: String, size: androidx.compose.ui.unit.Dp = 40.dp) {
+    val ctx = LocalContext.current
+    val bmp by produceState<Bitmap?>(iconCache.get(pkg), pkg) {
+        if (value == null) value = withContext(Dispatchers.IO) {
+            runCatching {
+                val px = (size.value * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(48)
+                ctx.packageManager.getApplicationIcon(pkg).toBitmap(px, px).also { iconCache.put(pkg, it) }
+            }.getOrNull()
+        }
+    }
+    val b = bmp
+    if (b != null) Image(b.asImageBitmap(), null, Modifier.size(size).clip(RoundedCornerShape(10.dp)))
+    else Box(Modifier.size(size).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+        Icon(Icons.Outlined.Apps, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(size / 2))
+    }
 }
 
 @Composable
@@ -63,7 +92,8 @@ fun SupportedAppsScreen(onBack: () -> Unit) {
                 Group(Modifier.padding(vertical = 3.dp)) {
                     ListRow(
                         a.label,
-                        (if (!on) "Not selected" else capLine(s.appCapabilities(a.pkg))) + if (fg == a.pkg) " · active now" else "",
+                        a.pkg + "\n" + (if (!on) "Not selected" else capLine(s.appCapabilities(a.pkg))) + if (fg == a.pkg) " · active now" else "",
+                        leading = { SupportedAppIcon(a.pkg) },
                         onClick = if (on) ({ open = if (open == a.pkg) null else a.pkg }) else null,
                         trailing = {
                             AvSwitch(checked = on, onCheckedChange = {

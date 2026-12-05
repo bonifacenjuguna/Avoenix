@@ -10,8 +10,12 @@ import org.junit.Test
  */
 class LegalDocsTest {
     private val legal = listOf(File("../legal"), File("legal")).first { it.exists() }
-    private val vars: Map<String, String> = Regex("\"(\\w+)\"\\s*:\\s*\"([^\"]*)\"").findAll(File(legal, "config.json").readText())
-        .associate { it.groupValues[1] to it.groupValues[2] }
+    // Placeholders come from config.json, plus legal/release.json (latest version, file name and SHA-256, written by
+    // tools/release/release.mjs when an APK is published; website only, so it is not bundled into the app).
+    private fun jsonStrings(name: String): Map<String, String> = File(legal, name).takeIf { it.exists() }?.let { f ->
+        Regex("\"(\\w+)\"\\s*:\\s*\"([^\"]*)\"").findAll(f.readText()).associate { it.groupValues[1] to it.groupValues[2] }
+    }.orEmpty()
+    private val vars: Map<String, String> = jsonStrings("release.json") + jsonStrings("config.json")
 
     private fun files(dir: String) = File(legal, dir).listFiles { f -> f.extension == "md" }?.sortedBy { it.name }.orEmpty()
     private val app = files("app"); private val web = files("web")

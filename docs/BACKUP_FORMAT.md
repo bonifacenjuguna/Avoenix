@@ -22,7 +22,7 @@ nothing is ever extracted to disk.
 {
   "format": "avoenix-backup",
   "formatVersion": 1,
-  "app": { "name": "Avoenix", "version": "0.0.1" },
+  "app": { "name": "Avoenix", "version": "0.0.2" },
   "createdAt": 1732780000000,
   "createdAtIso": "2026-11-28T08:26:40Z",
   "kind": "FULL",                       // or "FLOWS"

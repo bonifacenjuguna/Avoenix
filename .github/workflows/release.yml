@@ -1,0 +1,100 @@
+# Runs when you publish a GitHub release. You attach the signed APK; this workflow does the rest:
+#   1. downloads the APK exactly as GitHub serves it and hashes it (SHA-256), cross-checked against GitHub's own digest
+#   2. reads the package, version, SDK levels and permissions from inside the APK (aapt2) and its signing certificate (apksigner)
+#   3. REFUSES the file if it is the wrong app, the wrong version or not signed with the Avoenix release key
+#   4. rewrites releases/releases.json, SHA256SUMS, latest.json, the README and the website's download page
+#   5. adds a verify block to the release notes and uploads <apk>.sha256 next to the APK
+# Nothing is typed in by hand. See releases/README.md.
+name: Release data
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to (re)record, for example v0.0.2"
+        required: true
+
+permissions:
+  contents: write   # commit the generated files, edit release notes, upload the checksum file
+
+concurrency:
+  group: release-data
+  cancel-in-progress: false
+
+jobs:
+  record:
+    # Pre-releases are not recorded; publish a normal release to update the README.
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Check the tag
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Release tag '$TAG' must look like v1.2.3"; exit 1; }
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BRANCH }}
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+
+      - name: Find the Android SDK tools
+        run: |
+          BT="$(ls -d "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"/build-tools/* 2>/dev/null | sort -V | tail -n1)"
+          [ -x "$BT/aapt2" ] && [ -x "$BT/apksigner" ] || { echo "::error::aapt2 / apksigner not found on this runner"; exit 1; }
+          echo "AAPT2=$BT/aapt2" >> "$GITHUB_ENV"
+          echo "APKSIGNER=$BT/apksigner" >> "$GITHUB_ENV"
+
+      - name: Download the published APK
+        run: |
+          mkdir -p dl
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > dl/release.json
+          COUNT="$(jq '[.assets[] | select(.name | endswith(".apk"))] | length' dl/release.json)"
+          [ "$COUNT" = "1" ] || { echo "::error::Release $TAG has $COUNT .apk files; attach exactly one"; exit 1; }
+          NAME="$(jq -r '.assets[] | select(.name | endswith(".apk")) | .name' dl/release.json)"
+          [[ "$NAME" =~ ^[A-Za-z0-9._-]+\.apk$ ]] || { echo "::error::Unexpected asset name '$NAME'"; exit 1; }
+          echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
+          echo "DIGEST=$(jq -r --arg n "$NAME" '.assets[] | select(.name == $n) | .digest // ""' dl/release.json)" >> "$GITHUB_ENV"
+          echo "PUBLISHED_AT=$(jq -r '.published_at' dl/release.json)" >> "$GITHUB_ENV"
+          gh release download "$TAG" --pattern "$NAME" --dir dl --clobber
+
+      - name: Record the release (hash, verify, rewrite README and data)
+        run: |
+          ARGS=(--apk "dl/$APK_NAME" --tag "$TAG" --repo "$GITHUB_REPOSITORY" --published-at "$PUBLISHED_AT"
+                --aapt2 "$AAPT2" --apksigner "$APKSIGNER" --require-tools)
+          [ -n "$DIGEST" ] && ARGS+=(--expect-sha256 "$DIGEST")
+          node tools/release/release.mjs ingest "${ARGS[@]}"
+
+      - name: Update the release notes and upload the checksum file
+        run: |
+          gh release view "$TAG" --json body --jq .body > dl/body.md
+          node tools/release/release.mjs notes "$VERSION" --body-file dl/body.md > dl/notes.md
+          gh release edit "$TAG" --notes-file dl/notes.md
+          ( cd dl && sha256sum "$APK_NAME" > "$APK_NAME.sha256" )
+          gh release upload "$TAG" "dl/$APK_NAME.sha256" --clobber
+
+      - name: Commit the generated files
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md releases legal/release.json
+          if git diff --cached --quiet; then echo "Nothing to commit: files were already up to date."; exit 0; fi
+          git commit -m "chore(release): record $TAG ($APK_NAME): checksum, size and README"
+          for i in 1 2 3; do
+            git pull --rebase origin "$BRANCH" && git push origin "HEAD:$BRANCH" && exit 0
+            echo "push failed, retrying ($i)"; sleep 5
+          done
+          echo "::error::Could not push to $BRANCH. If the branch is protected, allow github-actions[bot] to push, or see releases/README.md."; exit 1
+
+      # Runs after the commit on purpose: the README and checksum are already correct even if a human step was forgotten.
+      - name: Consistency check (CHANGELOG entry, versionName, versionCode)
+        run: node tools/release/release.mjs check
+
+      - name: Confirm GitHub serves exactly what the README says
+        run: node tools/release/release.mjs verify

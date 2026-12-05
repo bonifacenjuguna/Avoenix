@@ -125,7 +125,7 @@ object GoogleAuth {
             val keys = withContext(Dispatchers.IO) { GoogleIdTokenVerifier.parseJwks(fetchJwks()) }
             val v = GoogleIdTokenVerifier.verify(idToken, AuthConfig.googleWebClientId, nonce, System.currentTimeMillis() / 1000, keys)
             AppLog.i(TAG, "[$flow] Token validation: accepted (total ${ms()}ms)")
-            AuthResult.Success(ProviderIdentity(Provider.GOOGLE, v.subject, v.name, v.email, v.emailVerified, v.picture))
+            AuthResult.Success(ProviderIdentity(Provider.GOOGLE, v.subject, v.name, v.email, v.emailVerified, v.picture), idToken)
         } catch (e: TokenRejected) {
             AppLog.w(TAG, "[$flow] Token validation: rejected (reason=${e.reason})")
             AuthResult.Failure(AuthFailure.REJECTED)

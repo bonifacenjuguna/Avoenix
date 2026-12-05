@@ -15,13 +15,20 @@ import com.avoenix.app.core.Core
 /** One place that answers "is this permission granted" and knows how to ask for it. */
 object Permissions {
 
-    fun overlay(ctx: Context) = Settings.canDrawOverlays(ctx)
+    /** Display over other apps. Some phone makers answer canDrawOverlays wrongly, so the system's own app-ops record is checked too. */
+    fun overlay(ctx: Context): Boolean {
+        if (Settings.canDrawOverlays(ctx)) return true
+        return runCatching {
+            val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+            @Suppress("DEPRECATION")
+            ops.checkOpNoThrow("android:system_alert_window", android.os.Process.myUid(), ctx.packageName) == android.app.AppOpsManager.MODE_ALLOWED
+        }.getOrDefault(false)
+    }
 
     fun accessibility(ctx: Context) = Core.isAccessibilityEnabled(ctx)
 
-    fun notifications(ctx: Context): Boolean =
-        if (Build.VERSION.SDK_INT >= 33) granted(ctx, Manifest.permission.POST_NOTIFICATIONS)
-        else NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+    /** What Android will really show: true only when the permission is granted and notifications are not switched off for the app. */
+    fun notifications(ctx: Context): Boolean = NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 
     fun microphone(ctx: Context) = granted(ctx, Manifest.permission.RECORD_AUDIO)
 
@@ -59,7 +66,15 @@ object Permissions {
     )
 
     /** Whether the user has given Avoenix notification access (the permission a NotificationListenerService needs). */
-    fun notificationListener(ctx: Context): Boolean = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+    fun notificationListener(ctx: Context): Boolean {
+        if (NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)) return true
+        if (Build.VERSION.SDK_INT >= 27) {
+            val cn = android.content.ComponentName(ctx, com.avoenix.app.notifrules.AvoenixNotificationListener::class.java)
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (runCatching { nm.isNotificationListenerAccessGranted(cn) }.getOrDefault(false)) return true
+        }
+        return false
+    }
 
     fun notificationListenerSettings(ctx: Context) =
         ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

@@ -3,12 +3,12 @@ title: Privacy at a glance
 summary: The whole privacy story on one page, with a link to the full detail behind every answer.
 group: Start here
 order: 2
-version: 1.0
-updated: 2026-12-01
+version: 1.1
+updated: 2026-12-04
 ---
 # Privacy at a glance
 
-**The short version:** Avoenix keeps your data on your phone. We run no server that receives it, and we do not sell it, share it or use it for ads. The internet is used only when you choose to sign in with Google.
+**The short version:** Avoenix keeps your flows, files, recordings and settings on your phone. If you choose to sign in with Google, we also keep a small record of that sign-in on our server so we can count and support users. We do not sell it, share it for advertising or use it for ads.
 
 > [!NOTE]
 > This page is a summary to help you decide quickly. The [Privacy Policy](/privacy) is the full text and is the one that counts.
@@ -17,13 +17,13 @@ updated: 2026-12-01
 
 | Question | Short answer | Full detail |
 |---|---|---|
-| Does Avoenix send my data to you? | No. There is no Avoenix server for your data. | [Privacy Policy](/privacy) |
+| Does Avoenix send my data to you? | Not your flows, files or screen. Only if you sign in with Google, a small record (name, email, install ID, phone model, versions, country). | [Privacy Policy](/privacy) |
 | Are there ads, analytics or crash reports? | No advertising, analytics or uploading crash reporter. | [Third-party services](/third-party-services) |
-| When does it use the internet? | Only for optional Google sign-in. | [Google Sign-In](/google-signin) |
+| When does it use the internet? | Only for optional Google sign-in and its small server record. | [Google Sign-In](/google-signin) |
 | Can it read my passwords? | No. Password fields are never read. | [Accessibility service disclosure](/accessibility-disclosure) |
 | Which notifications can it read? | Only from apps you approve, only to match your rules. The text is dropped. | [Notification access](/notification-access) |
 | Can it record me in secret? | No. Android shows its own prompt and Avoenix shows a notice while recording. | [Screen capture and microphone](/screen-capture-and-audio) |
-| Do you sell or share my data? | No. We do not hold it, so we have nothing to sell or share. | [Your privacy rights](/your-rights) |
+| Do you sell or share my data? | No. We never sell it or share it for ads. | [Your privacy rights](/your-rights) |
 | What if I email you? | We keep your address and message to answer you. You can ask us to delete them. | [Data deletion](/data-deletion) |
 | Do I need an account? | No. Every feature works without one. | [Account and sign-in data](/account-data) |
 | How do I delete everything? | Use About in the app, then uninstall. Delete your captures yourself. | [Retention and deletion](/data-retention) |

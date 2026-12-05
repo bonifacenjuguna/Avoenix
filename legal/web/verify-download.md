@@ -3,8 +3,8 @@ title: Download and verify
 summary: How to install Avoenix safely and check that your file is genuine and unchanged.
 group: Start here
 order: 4
-version: 1.0
-updated: 2026-12-01
+version: 1.1
+updated: 2026-12-04
 ---
 # Download and verify
 
@@ -18,22 +18,28 @@ Avoenix needs powerful permissions, so it is worth five minutes to be sure the f
 
 ## 1. Check the file fingerprint (SHA-256)
 
-Every release lists a SHA-256 checksum next to its download. Work out the checksum of the file you downloaded and compare the two.
+Every release lists a SHA-256 checksum next to its download, and it is generated automatically from the exact file that was published. Work out the checksum of the file you downloaded and compare the two.
+
+The current release is **{{latestVersion}}** (`{{latestApk}}`, {{latestSize}}). Its SHA-256 is:
 
 ```
-sha256sum Avoenix_0.0.1.apk          # Linux
-shasum -a 256 Avoenix_0.0.1.apk      # macOS
-Get-FileHash .\Avoenix_0.0.1.apk     # Windows PowerShell
+{{latestSha256}}
 ```
 
-Replace the name with the file you downloaded. If the values are not exactly the same, do not install it.
+```
+sha256sum {{latestApk}}          # Linux
+shasum -a 256 {{latestApk}}      # macOS
+Get-FileHash .\{{latestApk}}     # Windows PowerShell
+```
+
+If you downloaded an older version, use the checksum listed next to that version on the project's release page. If the values are not exactly the same, do not install it.
 
 ## 2. Check the signing certificate
 
 If you have the Android SDK tools, run:
 
 ```
-apksigner verify --print-certs Avoenix_0.0.1.apk
+apksigner verify --print-certs {{latestApk}}
 ```
 
 The SHA-1 fingerprint of the signing certificate should be:

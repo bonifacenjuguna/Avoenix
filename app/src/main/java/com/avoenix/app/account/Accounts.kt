@@ -46,13 +46,17 @@ object Accounts {
     // ---- sign in / link ----
 
     suspend fun signIn(activity: ComponentActivity, p: Provider): ActionResult =
-        withProvider(activity, p) { identity ->
+        withProvider(activity, p) { identity, idToken ->
             when (val r = manager.signIn(identity)) {
-                is AccountResult.Ok -> ActionResult(
+                is AccountResult.Ok -> {
+                    // Count this sign-in on the Avoenix website (admin dashboard). Runs in the background and never blocks or breaks sign-in.
+                    if (idToken != null) ServerSync.register(activity, idToken, r.value.account.userId.toString(), r.value.account.displayName)
+                    ActionResult(
                     ActionResult.Kind.SUCCESS,
                     if (r.value.created) "Welcome, ${r.value.account.displayName}. Your profile is saved on this phone."
                     else "Welcome back, ${r.value.account.displayName}."
-                )
+                    )
+                }
                 is AccountResult.Err -> fail(r.error, p)
             }
         }
@@ -61,7 +65,7 @@ object Accounts {
     suspend fun link(activity: ComponentActivity, p: Provider): ActionResult {
         if (!state.value.isSignedIn) return fail(AccountError.NOT_SIGNED_IN, p)
         if (state.value.active?.isLinked(p) == true) return fail(AccountError.PROVIDER_ALREADY_LINKED, p)
-        return withProvider(activity, p) { identity ->
+        return withProvider(activity, p) { identity, _ ->
             when (val r = manager.link(identity)) {
                 is AccountResult.Ok -> ActionResult(ActionResult.Kind.SUCCESS, "${p.label} is now linked.")
                 is AccountResult.Err -> fail(r.error, p)
@@ -82,6 +86,20 @@ object Accounts {
         AppLog.i("Accounts", "Session cleared (sign-out)")
         GoogleAuth.clearState(context)
         return ActionResult(ActionResult.Kind.SUCCESS, "Signed out. Your profile stays on this phone.")
+    }
+
+    /** Called whenever the app opens: a light "still here" signal for the admin dashboard (at most every 6 hours). */
+    fun onAppOpen(context: Context) {
+        val me = state.value.active ?: return
+        ServerSync.pingIfDue(context.applicationContext, me.userId.toString(), me.displayName)
+    }
+
+    /** Deletes this person's record from the Avoenix server. The profile on the phone is not touched. */
+    suspend fun deleteServerData(context: Context): ActionResult {
+        val me = state.value.active ?: return fail(AccountError.NOT_SIGNED_IN, null)
+        return if (ServerSync.deleteRemote(context.applicationContext, me.userId.toString()))
+            ActionResult(ActionResult.Kind.SUCCESS, "Your record was removed from the Avoenix server.")
+        else ActionResult(ActionResult.Kind.ERROR, "Could not reach the server. Check your internet and try again.")
     }
 
     /** Saves a picture chosen from the person's own photos. Everything stays on this phone. */
@@ -115,7 +133,7 @@ object Accounts {
 
     // ---- plumbing ----
 
-    private suspend fun withProvider(activity: ComponentActivity, p: Provider, onIdentity: (ProviderIdentity) -> ActionResult): ActionResult {
+    private suspend fun withProvider(activity: ComponentActivity, p: Provider, onIdentity: (ProviderIdentity, String?) -> ActionResult): ActionResult {
         if (_busy.value != null) { AppLog.i("Accounts", "Sign-in ignored: another attempt is already open"); return ActionResult(ActionResult.Kind.CANCELLED) }
         _busy.value = p
         try {
@@ -125,7 +143,7 @@ object Accounts {
             return when (auth) {
                 is AuthResult.Success -> {
                     cancels.reset()
-                    val applied = onIdentity(auth.identity)
+                    val applied = onIdentity(auth.identity, auth.idToken)
                     AppLog.i("Accounts", "Auth result applied: ${applied.kind}")
                     applied
                 }

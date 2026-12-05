@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
     private val libraryVm: LibraryViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()   // must run before super.onCreate: hands over from the launch theme to Theme.Avoenix
         super.onCreate(savedInstanceState)
         Core.init(this)
         com.avoenix.app.account.Accounts.init(this)
@@ -51,6 +53,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val mode by Core.theme.collectAsStateWithLifecycle()
             SideEffect { applyBars(mode) }
+            LaunchedEffect(mode) { SplashTheme.sync(this@MainActivity, mode) }   // next launch shows this theme's splash
             AvoenixTheme(mode) {
                 AvoenixApp(libraryVm, requestedScreen.value) { requestedScreen.value = null }
             }
@@ -95,6 +98,7 @@ enum class Dest(val title: String, val icon: ImageVector, val tab: Boolean) {
     NOTIFICATIONS("Notifications", Icons.Outlined.NotificationsActive, false),
     DEVELOPER("Developer", DevCodeIcon, false),
     SCHEDULES("Schedules", Icons.Outlined.Schedule, false),
+    ANALYSIS("Smart Analysis", Icons.Outlined.Insights, false),
     NOTIF_RULES("Notification Rules", Icons.Outlined.Rule, false),
     BACKUP("Backup & Restore", Icons.Outlined.SettingsBackupRestore, false),
     HELP("Help", Icons.Outlined.Lightbulb, false),
@@ -146,7 +150,7 @@ fun AvoenixApp(vm: LibraryViewModel, requested: String?, consumed: () -> Unit) {
     val openHelp: (String?) -> Unit = { t -> go(Dest.HELP); helpTopic = t }
 
     // Lets any screen open a legal document (LegalNav.open("privacy")).
-    SideEffect { LegalNav.goLegal = { go(Dest.LEGAL) } }
+    SideEffect { LegalNav.goLegal = { go(Dest.LEGAL) }; AaiNav.go = { go(Dest.ANALYSIS) } }
 
     LaunchedEffect(requested) {
         if (requested != null) {
@@ -157,8 +161,9 @@ fun AvoenixApp(vm: LibraryViewModel, requested: String?, consumed: () -> Unit) {
 
     // Files deleted or changed in the background: refresh when returning to the app.
     val owner = LocalLifecycleOwner.current
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     DisposableEffect(owner) {
-        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { vm.refresh(); Core.pruneByRetention() } }
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { vm.refresh(); Core.pruneByRetention(); com.avoenix.app.account.Accounts.onAppOpen(appCtx) } }
         owner.lifecycle.addObserver(o)
         onDispose { owner.lifecycle.removeObserver(o) }
     }
@@ -290,6 +295,7 @@ fun AvoenixApp(vm: LibraryViewModel, requested: String?, consumed: () -> Unit) {
                     Dest.DEVELOPER -> DeveloperScreen(back)
                     Dest.BACKUP -> BackupRestoreScreen(back)
                     Dest.SCHEDULES -> SchedulerScreen(back)
+                    Dest.ANALYSIS -> AnalysisScreen(back)
                     Dest.NOTIF_RULES -> NotificationsScreen(requestPerm, back, startTab = 1)
                     Dest.HELP -> HelpScreen(back, helpTopic)
                     Dest.ABOUT -> AboutScreen(back)

@@ -189,7 +189,7 @@ fun AvoSays(text: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
         Image(
             painterResource(R.drawable.avo_mascot), null,
-            Modifier.height(88.dp).aspectRatio(429f / 560f).graphicsLayer { translationY = -5.dp.toPx() * bob }
+            Modifier.height(88.dp).aspectRatio(425f / 560f).graphicsLayer { translationY = -5.dp.toPx() * bob }
         )
         Spacer(Modifier.width(10.dp))
         Surface(

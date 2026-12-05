@@ -3,18 +3,22 @@ title: Data deletion
 summary: How to delete your Avoenix data, including the instructions Google asks for.
 group: Support
 order: 1
-version: 1.0
-updated: 2026-11-30
+version: 1.1
+updated: 2026-12-04
 ---
 # Data deletion
 
-Avoenix keeps your data **on your phone**. We run no server that stores it, so you can delete everything yourself, and there is nothing of yours for us to delete.
+Avoenix keeps your flows, files and settings **on your phone**, so you can delete them yourself. If you signed in with Google, we also hold a small sign-in record on our server (see [Account and sign-in data](/account-data)). You can delete that yourself too.
 
 ## Delete data inside Avoenix
 
 1. Open Avoenix, then the menu, then **About**.
 2. **Delete stored observations** clears what was collected from your screen.
 3. **Delete all app data** removes your flows, overlay settings, Supported Apps and history. Screenshots and recordings are not touched.
+
+## Delete your record from our server
+
+Open Avoenix, then **Account**, then **Remove my record from Avoenix servers**. This deletes your name, email, install details and sign-in history from our server straight away. If you cannot use the app, email {{email}} with the subject "Delete my data" from your Google account's address and we will confirm within 30 days.
 
 ## Delete your local profile
 

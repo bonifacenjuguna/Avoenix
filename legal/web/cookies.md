@@ -3,12 +3,16 @@ title: Cookies and website
 summary: What this website stores in your browser, which is nothing you need to worry about.
 group: Support
 order: 5
-version: 1.0
-updated: 2026-11-30
+version: 1.1
+updated: 2026-12-04
 ---
 # Cookies and website
 
 This website serves static pages. It does **not** set tracking, advertising or analytics cookies. If you choose a light or dark appearance, your browser may remember it on your device only; it is not sent to us.
+
+## Admin cookie
+
+A private admin area exists for the operator. Signing in there sets one strictly necessary cookie. Visitors and app users never receive it.
 
 ## Logs
 

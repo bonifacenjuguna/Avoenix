@@ -1,0 +1,22 @@
+# Safety net. Every Monday (and on demand) compares what the README says with what GitHub actually serves:
+# same file names, sizes and SHA-256, and no published APK that was never recorded. A red run emails the repo owner.
+name: Release audit
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node tools/release/release.mjs check
+      - run: node tools/release/release.mjs verify

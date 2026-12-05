@@ -4,7 +4,7 @@ import com.avoenix.app.BuildConfig
 
 /** What a provider sign-in can come back with. The UI only ever sees these, never an SDK exception. */
 sealed interface AuthResult {
-    data class Success(val identity: ProviderIdentity) : AuthResult
+    data class Success(val identity: ProviderIdentity, val idToken: String? = null) : AuthResult
     /** The person backed out. Not an error: nothing is shown. */
     data object Cancelled : AuthResult
     data class Failure(val kind: AuthFailure) : AuthResult

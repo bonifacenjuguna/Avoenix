@@ -3,9 +3,10 @@ title: About Avoenix
 summary: What Avoenix is, who makes it and the principles behind how it treats you and your data.
 group: Start here
 order: 1
-version: 1.0
-updated: 2026-12-01
+version: 1.1
+updated: 2026-12-04
 ---
+
 # About Avoenix
 
 ![Avo, the Avoenix mascot, giving a thumbs up](/assets/avo.png)
@@ -22,9 +23,15 @@ updated: 2026-12-01
 - **Backup and restore:** move your flows between phones in one file, protected by a password if you like.
 - **Your look:** AMOLED Black and Light themes, and an optional profile that lives only on your phone.
 
+## The website and the app
+
+This website is Avoenix's public information and support space. It explains the app, its permissions and policies, and provides reference documents you can read without installing anything.
+
+The website does not run automations or connect to your phone. You create, configure and run flows inside the Android app; the website is a companion resource, not a remote control panel.
+
 ## The principles we build by
 
-1. **Your data stays on your phone.** There is no Avoenix server that receives it. See the [Privacy Policy](/privacy).
+1. **Your data stays on your phone.** The only thing we receive is a small record if you choose to sign in. See the [Privacy Policy](/privacy).
 2. **Power with consent.** Avoenix explains every permission before it asks, and you can take any of them back. See [Permissions explained](/permissions).
 3. **Only where you point it.** Observation works only in apps you select, and password fields are never read.
 4. **Easy to stop.** An emergency stop, timeouts, rate limits and a loop breaker are part of the app, not extras. See the [Automation disclaimer](/automation-disclaimer).

@@ -3,8 +3,8 @@ title: Permissions explained
 summary: Every Android permission Avoenix asks for, why, and what happens if you say no.
 group: Privacy and data
 order: 3
-version: 1.0
-updated: 2026-11-30
+version: 1.1
+updated: 2026-12-04
 ---
 # Permissions explained
 
@@ -23,7 +23,7 @@ Avoenix asks for a permission only when you turn on the feature that needs it. Y
 | Exact alarms (`SCHEDULE_EXACT_ALARM`) | Run a schedule at the exact minute | Scheduler (optional) | Schedules run at Android's approximate time |
 | Run at start-up (`RECEIVE_BOOT_COMPLETED`) | Plan schedules again after a restart | Scheduler | Schedules are re-planned when you next open Avoenix |
 | Foreground services | Keep the overlay and recordings running with a visible notice | Overlay, Capture | These features cannot stay running |
-| Internet (`INTERNET`) | Sign in with Google | Optional account | Sign-in is unavailable |
+| Internet (`INTERNET`) | Sign in with Google, and send the small sign-in record to Avoenix | Optional account | Sign-in is unavailable |
 
 ## The sensitive ones in plain words
 
