@@ -54,11 +54,20 @@
       ]
     },
     {
-      "source": "/(style.css|app.js|theme.js|admin.js|admin.css)",
+      "source": "/(style.css|app.js|theme.js)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=3600, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/(admin.js|admin.css)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
         }
       ]
     },

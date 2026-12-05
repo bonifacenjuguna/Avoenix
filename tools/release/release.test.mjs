@@ -227,3 +227,20 @@ test('a pending release becomes the newest once its APK is ingested, and check s
   const c = s.run(['check']); assert.equal(c.status, 0, c.stderr); assert.doesNotMatch(c.stdout, /pending/);
   assert.ok(s.read('README.md').includes(b.sha));
 });
+
+
+test('parseApksigner accepts current Android Build Tools V2 signer output', () => {
+  const output = [
+    'Verifies',
+    'Verified using v2 scheme (APK Signature Scheme v2): true',
+    'Number of signers: 1',
+    'V2 Signer: certificate DN: CN=Boniface Njuguna, OU=Software Development, O=Avoenix, L=Nairobi, ST=Nairobi, C=KE',
+    'V2 Signer: certificate SHA-256 digest: 23f77b5b13c6046c1ec863fbd89ea3cf27c64daaf5b7cd0d9fbfbdf3fbdf48ca',
+    'V2 Signer: certificate SHA-1 digest: bc786e77cbab7c360c37071daf08d033841be444',
+    'V2 Signer: certificate MD5 digest: ce43568aef4346bdf7481ceffc27352a'
+  ].join('\n');
+  const cert = L.parseApksigner(output);
+  assert.equal(cert.signers, 1);
+  assert.equal(cert.sha256, '23f77b5b13c6046c1ec863fbd89ea3cf27c64daaf5b7cd0d9fbfbdf3fbdf48ca');
+  assert.equal(cert.sha1, 'bc786e77cbab7c360c37071daf08d033841be444');
+});

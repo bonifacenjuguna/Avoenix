@@ -69,7 +69,19 @@ export function parseBadging(text) {
 
 // `apksigner verify --print-certs app.apk`
 export function parseApksigner(text) {
-  const grab = (algo) => [...text.matchAll(new RegExp(`^Signer #(\\d+) certificate ${algo} digest:\\s*([0-9a-fA-F:]+)`, 'gm'))].map((m) => hexOnly(m[2]));
+  // Android Build Tools versions format signer lines differently:
+  //   Signer #1 certificate SHA-256 digest: ...
+  //   V2 Signer: certificate SHA-256 digest: ...
+  // Match each format explicitly; keep signer-count and certificate checks strict.
+  const grab = (algo) => {
+    const patterns = [
+      new RegExp('^Signer #\\d+ certificate ' + algo + ' digest:\\s*([0-9a-fA-F:]+)', 'gm'),
+      new RegExp('^V\\d+(?:\\.\\d+)? Signer: certificate ' + algo + ' digest:\\s*([0-9a-fA-F:]+)', 'gm')
+    ];
+    return patterns.flatMap((pattern) => [...text.matchAll(pattern)])
+      .map((match) => hexOnly(match[1]))
+      .filter((value) => value.length > 0);
+  };
   const sha256 = grab('SHA-256'), sha1 = grab('SHA-1');
   return { signers: sha256.length, sha256: sha256[0], sha1: sha1[0] };
 }
