@@ -3,6 +3,14 @@
 A private page at **https://avoenix.vercel.app/admin** shows who has signed in to Avoenix. It is not linked from anywhere: type the address.
 Sign in with the admin username and password you set in Vercel (below). There is no default password.
 
+## What the dashboard can do
+
+- **Overview**: live user count, 7/14/30-day growth chart (new per day or running total), a "needs attention" list, latest activity, countries and versions.
+- **Users**: search, country and status filters with counts, sortable columns, tick several people to export or delete them together, and a detail drawer per person.
+- **Growth**: weekly retention (who came back after 1, 7 and 14 days), a sign-in-to-active drop-off view and sign-ups by weekday.
+- **Devices**: app, Android and phone breakdowns, plus who still needs the newest version.
+- **Search or jump anywhere** with `/` or Ctrl/Cmd+K. On phones the sidebar becomes a bottom tab bar and the table turns into cards.
+
 ## What the app sends
 
 Only after a successful Google sign-in, and only if the person signs in. Nothing is sent otherwise.

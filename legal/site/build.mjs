@@ -12,6 +12,9 @@ const STRICT = process.argv.includes('--strict');
 // Icon links carry a short hash of the icon files, so a changed logo reaches browsers at once instead of after their cache expires.
 const ICON_FILES = ['favicon.ico', 'assets/favicon.png', 'assets/apple-touch-icon.png'];
 const ICON_V = createHash('sha1').update(ICON_FILES.map((f) => readFileSync(join(ROOT, 'site', f))).join('|')).digest('hex').slice(0, 8);
+// Admin assets use a content hash so browsers cannot keep an older dashboard after a deployment.
+const ADMIN_FILES = ['admin.css', 'admin.js'];
+const ADMIN_V = createHash('sha1').update(ADMIN_FILES.map((f) => readFileSync(join(ROOT, 'site', f))).join('|')).digest('hex').slice(0, 8);
 const problems = [];
 const warn = (m) => problems.push(m);
 
@@ -69,7 +72,7 @@ const PATHS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n] || ''}</svg>`;
-const LOGO = '<svg class="logo" viewBox="0 0 119.26 100" aria-hidden="true"><defs><linearGradient id="avlg" gradientUnits="userSpaceOnUse" x1="-8.25" y1="33.08" x2="127.51" y2="66.92"><stop offset="0.0" style="stop-color:var(--lg0)"/><stop offset="0.34" style="stop-color:var(--lg1)"/><stop offset="0.62" style="stop-color:var(--lg2)"/><stop offset="1.0" style="stop-color:var(--lg3)"/></linearGradient></defs><path fill="url(#avlg)" fill-rule="evenodd" d="M54.82,0 L27.47,40.07 L0,78.6 L16.17,78.6 L32.58,55.05 L65.99,100 L119.26,38.41 L101.31,38.53 L91.44,51.13 L74.08,27.71 Z M49.35,54.7 L76.1,54.58 L81.93,62.43 L67.9,79.31 Z M42.21,40.67 L54.7,22.47 L67.3,40.78 Z"/></svg>';
+const LOGO = '<svg class="logo" viewBox="0 0 119.26 100" aria-hidden="true"><defs><linearGradient id="avlg" gradientUnits="userSpaceOnUse" x1="-8.25" y1="33.08" x2="127.51" y2="66.92"><stop offset="0.0" stop-color="#ffd400"/><stop offset="0.34" stop-color="#ffa000"/><stop offset="0.62" stop-color="#ff4a00"/><stop offset="1.0" stop-color="#ef2b16"/></linearGradient></defs><path fill="url(#avlg)" fill-rule="evenodd" d="M54.82,0 L27.47,40.07 L0,78.6 L16.17,78.6 L32.58,55.05 L65.99,100 L119.26,38.41 L101.31,38.53 L91.44,51.13 L74.08,27.71 Z M49.35,54.7 L76.1,54.58 L81.93,62.43 L67.9,79.31 Z M42.21,40.67 L54.7,22.47 L67.3,40.78 Z"/></svg>';
 
 // ---------- tiny markdown ----------
 function inline(text, links) {
@@ -267,7 +270,7 @@ mkdirSync(join(OUT, '.well-known'), { recursive: true });
 for (const f of ['style.css', 'app.js', 'theme.js', 'admin.js', 'admin.css', 'favicon.ico']) copyFileSync(join(ROOT, 'site', f), join(OUT, f));
 const copyDir = (from, to) => { for (const f of readdirSync(from)) { const p = join(from, f); if (statSync(p).isDirectory()) { mkdirSync(join(to, f), { recursive: true }); copyDir(p, join(to, f)); } else copyFileSync(p, join(to, f)); } };
 copyDir(join(ROOT, 'site/assets'), join(OUT, 'assets'));
-writeFileSync(join(OUT, 'admin.html'), readFileSync(join(ROOT, 'site', 'admin.html'), 'utf8').replaceAll('{{ICON_V}}', ICON_V));
+writeFileSync(join(OUT, 'admin.html'), readFileSync(join(ROOT, 'site', 'admin.html'), 'utf8').replaceAll('{{ICON_V}}', ICON_V).replaceAll('{{ADMIN_V}}', ADMIN_V));
 
 // Everyday words people type that the documents phrase differently. Only affects search.
 const KEYWORDS = {

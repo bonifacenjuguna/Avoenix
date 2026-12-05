@@ -4,7 +4,7 @@
   'use strict';
   var app = document.getElementById('app');
   var SVG = 'http://www.w3.org/2000/svg';
-  var state = { google: true, username: '', data: null, q: '', filter: 'all', sort: 'createdAt', dir: -1, page: 0, timer: null };
+  var state = { google: true, username: '', data: null, q: '', filter: 'all', sort: 'createdAt', dir: -1, page: 0, timer: null, sel: new Set(), range: 30, mode: 'daily', country: '' };
   var PAGE = 25;
 
   // ---------- helpers ----------
@@ -137,140 +137,253 @@
 
   function greeting() { var hr = new Date().getHours(); return hr < 5 ? 'Burning the midnight oil' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'; }
 
-  function stat(label, value, sub, hero) {
-    return h('div', { class: 'ad-stat' + (hero ? ' hero' : '') }, [h('label', { text: label }), h('b', { text: value }), h('small', { text: sub })]);
+  // ---------- v3: command-centre shell, views, palette ----------
+  var DAY = 86400000, sum = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); };
+  I.search = 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM20 20l-4-4';
+  var NAV = [
+    ['overview', 'Overview', 'M4 13h6V4H4zM14 20h6V4h-6zM4 20h6v-3H4z'],
+    ['users', 'Users', 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 8 0 0 1 16 0'],
+    ['growth', 'Growth', 'M4 19V5M4 19h16M8 15l4-4 3 3 5-6'],
+    ['devices', 'Devices', 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2']
+  ];
+  var TITLES = { overview: 'Overview', users: 'Users', growth: 'Growth', devices: 'Devices' };
+  function view() { var v = (location.hash || '').slice(1); return TITLES[v] ? v : 'overview'; }
+  function go(v, filter) { if (filter) { state.filter = filter; state.page = 0; } if (view() === v) render(); else location.hash = v; }
+  window.addEventListener('hashchange', function () { if (state.data) { window.scrollTo(0, 0); render(); } });
+
+  function status(u) { var a = Date.now() - u.lastSeen; return a < DAY ? ['Today', 'on'] : a < 7 * DAY ? ['This week', 'wk'] : a < 30 * DAY ? ['This month', 'mo'] : ['Dormant', 'off']; }
+  function maxCode() { var m = 0; state.data.users.forEach(function (u) { (u.devices || []).forEach(function (x) { if ((x.appCode || 0) > m) m = x.appCode; }); }); return m; }
+  function outdated() { var m = maxCode(); return state.data.users.filter(function (u) { var l = latest(u); return l.appCode && l.appCode < m; }); }
+
+  function match(u, f, q) {
+    var now = Date.now();
+    if (f === 'new7' && u.createdAt < now - 7 * DAY) return false;
+    if (f === 'active7' && u.lastSeen < now - 7 * DAY) return false;
+    if (f === 'unverified' && u.emailVerified) return false;
+    if (f === 'dormant' && u.lastSeen >= now - 30 * DAY) return false;
+    if (f === 'old' && outdated().indexOf(u) < 0) return false;
+    if (!q) return true;
+    return [u.name, u.email, u.sub, u.country].concat((u.devices || []).map(function (d) { return d.id + ' ' + d.model + ' ' + d.appVersion; })).join(' ').toLowerCase().indexOf(q) >= 0;
   }
+  function filtered() {
+    var q = state.q.trim().toLowerCase(), key = state.sort, dir = state.dir;
+    var list = state.data.users.filter(function (u) { return (!state.country || u.country === state.country) && match(u, state.filter, q); });
+    var val = function (u) { return key === 'name' ? (u.name || u.email).toLowerCase() : key === 'version' ? (latest(u).appCode || 0) : key === 'country' ? u.country : u[key]; };
+    return list.sort(function (a, b) { var x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+  }
+
+  // ---------- small parts ----------
+  function card(title, cap, body, cls) { return h('section', { class: 'ad-panel ' + (cls || '') }, [h('h2', { text: title }), cap ? h('p', { class: 'ad-cap', text: cap }) : null, body]); }
+  function kpi(label, value, sub) { return h('div', { class: 'ad-kpi' }, [h('span', { text: label }), h('b', { text: value }), h('small', { text: sub })]); }
   function barList(items, empty) {
     if (!items.length) return h('div', { class: 'ad-empty', text: empty });
-    var max = Math.max.apply(null, items.map(function (i) { return i.count; }));
+    var max = Math.max.apply(null, items.map(function (i) { return i.count; })), tot = Math.max(1, sum(items.map(function (i) { return i.count; })));
     return h('div', { class: 'ad-bars' }, items.map(function (i) {
-      var fill = h('div', { class: 'ad-bar-fill' });
-      fill.style.width = Math.max(4, Math.round(i.count / max * 100)) + '%';
-      return h('div', { class: 'ad-bar-row' }, [h('span', { class: 'name', text: i.label.length === 2 ? flagOf(i.label) : i.label, title: i.label }), h('div', { class: 'ad-bar-track' }, fill), h('span', { class: 'n', text: String(i.count) })]);
+      var fill = h('i'); fill.style.width = Math.max(3, Math.round(i.count / max * 100)) + '%';
+      return h('div', { class: 'ad-bar' }, [h('span', { class: 'nm', title: i.label, text: i.label.length === 2 ? flagOf(i.label) : i.label }), h('div', { class: 'tr' }, fill), h('span', { class: 'n', text: nf.format(i.count) + ' (' + Math.round(i.count / tot * 100) + '%)' })]);
     }));
   }
-  function chart(days) {
-    var W = 720, H = 190, pl = 28, pb = 22, pt = 8, max = Math.max(3, Math.max.apply(null, days.map(function (d) { return d.count; })));
-    var bw = (W - pl) / days.length, ch = H - pb - pt;
-    var svg = s('svg', { class: 'ad-chart', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'New users per day, last 30 days', preserveAspectRatio: 'none' }, [
-      s('defs', null, [s('linearGradient', { id: 'adGrad', x1: '0', y1: '0', x2: '0', y2: '1' }, [s('stop', { offset: '0', class: 'stop-a' }), s('stop', { offset: '1', class: 'stop-b' })])])
+  function countUp(el, to) {
+    var first = !state.counted; state.counted = true;
+    if (!first || to < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var t0 = performance.now();
+    (function f(t) { var p = Math.min(1, (t - t0) / 900); el.textContent = nf.format(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(f); })(t0);
+  }
+  function toggle(opts, key) {
+    return h('div', { class: 'ad-toggle', role: 'group' }, opts.map(function (o) {
+      return h('button', { type: 'button', text: o[1], 'aria-pressed': String(state[key] === o[0]), onclick: function () { state[key] = o[0]; render(); } });
+    }));
+  }
+  function trend(d) {
+    var days = d.byDay.slice(-state.range), vals = days.map(function (x) { return x.count; }), total = state.mode === 'total';
+    if (total) { var c = d.totals.users - sum(vals); vals = vals.map(function (v) { return (c += v); }); }
+    var W = 720, H = 230, pt = 16, pb = 8, n = vals.length, mx = Math.max.apply(null, vals), mn = total ? Math.min.apply(null, vals) : 0;
+    if (mx === mn) mx = mn + 1;
+    var X = function (i) { return 8 + i * (W - 16) / (n - 1); }, Y = function (v) { return pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn)); };
+    var pts = vals.map(function (v, i) { return X(i).toFixed(1) + ' ' + Y(v).toFixed(1); });
+    var svg = s('svg', { class: 'ad-trend', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': (total ? 'Total users' : 'New users per day') + ', last ' + state.range + ' days', preserveAspectRatio: 'none' }, [
+      s('defs', null, s('linearGradient', { id: 'adGrad', x1: '0', y1: '0', x2: '0', y2: '1' }, [s('stop', { offset: '0', class: 'stop-a' }), s('stop', { offset: '1', class: 'stop-b' })])),
+      s('path', { class: 'area', d: 'M' + pts[0] + ' L' + pts.join(' L') + ' L' + X(n - 1) + ' ' + (H - pb) + ' L' + X(0) + ' ' + (H - pb) + 'Z' }),
+      s('path', { class: 'ln', d: 'M' + pts.join(' L') })
     ]);
-    [0, 0.5, 1].forEach(function (f) {
-      var y = pt + ch - ch * f;
-      svg.appendChild(s('line', { class: 'grid', x1: pl, x2: W, y1: y, y2: y }));
-      var t = s('text', { class: 'axis', x: 0, y: y + 3 }); t.textContent = String(Math.round(max * f)); svg.appendChild(t);
+    var tip = h('div', { class: 'ad-tip', hidden: true }), dot = h('i', { class: 'ad-dot', hidden: true }), box = h('div', { class: 'ad-chartbox' }, [svg, dot, tip]);
+    var fmt = function (t) { return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+    box.addEventListener('pointermove', function (e) {
+      var r = box.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / r.width * (n - 1)))), lx = X(i) / W * 100;
+      dot.hidden = tip.hidden = false; dot.style.left = tip.style.left = lx + '%'; dot.style.top = tip.style.top = (Y(vals[i]) / H * 100) + '%';
+      tip.className = 'ad-tip' + (i < 2 ? ' l' : i > n - 3 ? ' r' : ''); tip.textContent = fmt(days[i].day) + ': ' + nf.format(vals[i]) + (total ? ' users' : ' new');
     });
-    days.forEach(function (d, i) {
-      var bh = d.count ? Math.max(4, d.count / max * ch) : 2;
-      var r = s('rect', { class: 'bar' + (d.count ? '' : ' zero'), x: pl + i * bw + 3, y: pt + ch - bh, width: Math.max(2, bw - 6), height: bh, rx: 3 });
-      var tt = s('title'); tt.textContent = new Date(d.day).toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: 'UTC' }) + ': ' + d.count + ' new'; r.appendChild(tt);
-      svg.appendChild(r);
-      if (i % 5 === 0 || i === days.length - 1) { var l = s('text', { class: 'axis', x: pl + i * bw + bw / 2 - 12, y: H - 5 }); l.textContent = new Date(d.day).toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: 'UTC' }); svg.appendChild(l); }
-    });
-    return svg;
+    box.addEventListener('pointerleave', function () { dot.hidden = tip.hidden = true; });
+    return h('div', null, [box, h('div', { class: 'ad-axis' }, [h('span', { text: fmt(days[0].day) }), h('span', { text: fmt(days[n - 1].day) })])]);
+  }
+  function hero(d) {
+    var t = d.totals, big = h('b', { class: 'ad-big', text: nf.format(t.users) }); countUp(big, t.users);
+    var fact = function (v, l) { return h('div', { class: 'ad-fact' }, [h('b', { text: v }), h('span', { text: l })]); };
+    return h('section', { class: 'ad-hero' }, [
+      h('div', null, [h('p', { class: 'ad-hero-k', text: 'People using Avoenix' }), big, h('div', { class: 'ad-facts' }, [
+        fact('+' + nf.format(t.new24h), 'joined today'), fact(nf.format(t.active24h), 'seen today'), fact(nf.format(t.installs), 'installs'), fact((t.users ? Math.round(t.verified / t.users * 100) : 0) + '%', 'verified email')])]),
+      h('div', null, [h('div', { class: 'ad-chart-top' }, [toggle([['daily', 'New per day'], ['total', 'Total']], 'mode'), toggle([[7, '7 days'], [14, '14 days'], [30, '30 days']], 'range')]), trend(d)])
+    ]);
+  }
+  function insights(d) {
+    var t = d.totals, now = Date.now(), items = [], old = outdated().length, unver = t.users - t.verified, dorm = d.users.filter(function (u) { return u.lastSeen < now - 30 * DAY; }).length;
+    if (t.new24h) items.push(['good', nf.format(t.new24h) + ' new ' + (t.new24h === 1 ? 'user' : 'users') + ' in the last 24 hours', 'users', 'new7']);
+    if (old) items.push(['warn', nf.format(old) + ' ' + (old === 1 ? 'user is' : 'users are') + ' on an older app version', 'users', 'old']);
+    if (unver) items.push(['warn', nf.format(unver) + ' with an unverified email', 'users', 'unverified']);
+    if (dorm) items.push(['mute', nf.format(dorm) + ' not seen in 30+ days', 'users', 'dormant']);
+    if (!items.length) items.push(['good', 'Nothing needs attention right now.']);
+    return h('ul', { class: 'ad-ins' }, items.map(function (i) {
+      return h('li', { class: i[0] }, i[2] ? h('button', { type: 'button', onclick: function () { go(i[2], i[3]); } }, [h('i', { class: 'dot' }), h('span', { text: i[1] })]) : h('span', null, [h('i', { class: 'dot' }), i[1]]));
+    }));
+  }
+  function feed(d) {
+    var ev = [];
+    d.users.forEach(function (u) { var nm = u.name || u.email || 'Someone'; ev.push({ t: u.createdAt, k: 'join', txt: nm + ' joined', u: u }); if (u.lastSeen - u.createdAt > 3600000) ev.push({ t: u.lastSeen, k: 'seen', txt: nm + ' was last seen', u: u }); });
+    ev.sort(function (a, b) { return b.t - a.t; });
+    var rows = ev.slice(0, 8).map(function (e) { return h('li', null, h('button', { type: 'button', onclick: function () { openUser(e.u); } }, [h('i', { class: 'ad-k ' + e.k }), h('span', { text: e.txt }), h('em', { text: ago(e.t) })])); });
+    return rows.length ? h('ul', { class: 'ad-feed' }, rows) : h('div', { class: 'ad-empty', text: 'Activity shows up here after the first sign-in.' });
+  }
+  function cohorts(d) {
+    var now = Date.now(), ks = [1, 7, 14], rows = [];
+    for (var w = 7; w >= 0; w--) {
+      var a = now - (w + 1) * 7 * DAY, b = now - w * 7 * DAY, c = d.users.filter(function (u) { return u.createdAt >= a && u.createdAt < b; });
+      rows.push(h('tr', null, [h('th', { scope: 'row', text: 'Week of ' + new Date(a).toLocaleDateString([], { month: 'short', day: 'numeric' }) }), h('td', { class: 'ad-c none', text: String(c.length) })].concat(ks.map(function (k) {
+        var el = c.filter(function (u) { return u.createdAt + k * DAY <= now; }), back = el.filter(function (u) { return u.lastSeen - u.createdAt >= k * DAY; }).length;
+        if (!el.length) return h('td', { class: 'ad-c none', text: '-' });
+        var p = Math.round(back / el.length * 100);
+        return h('td', { class: 'ad-c l' + Math.min(4, Math.floor(p / 20)), text: p + '%', title: back + ' of ' + el.length + ' came back' });
+      }))));
+    }
+    var head = h('tr', null, [h('th', { scope: 'col', text: 'Joined' }), h('th', { scope: 'col', text: 'People' })].concat(ks.map(function (k) { return h('th', { scope: 'col', text: 'Back after ' + k + (k === 1 ? ' day' : ' days') }); })));
+    return h('div', { class: 'ad-tablewrap' }, h('table', { class: 'ad-coh' }, [h('thead', null, head), h('tbody', null, rows)]));
   }
 
-  function filtered() {
-    var q = state.q.trim().toLowerCase(), now = Date.now(), D = 86400000;
-    var list = state.data.users.filter(function (u) {
-      if (state.filter === 'new7' && u.createdAt < now - 7 * D) return false;
-      if (state.filter === 'active7' && u.lastSeen < now - 7 * D) return false;
-      if (state.filter === 'unverified' && u.emailVerified) return false;
-      if (!q) return true;
-      var hay = [u.name, u.email, u.sub, u.country].concat((u.devices || []).map(function (d) { return d.id + ' ' + d.model + ' ' + d.appVersion; })).join(' ').toLowerCase();
-      return hay.indexOf(q) >= 0;
-    });
-    var key = state.sort, dir = state.dir;
-    list.sort(function (a, b) {
-      var x = key === 'name' ? (a.name || a.email).toLowerCase() : key === 'version' ? (latest(a).appCode || 0) : key === 'country' ? a.country : a[key];
-      var y = key === 'name' ? (b.name || b.email).toLowerCase() : key === 'version' ? (latest(b).appCode || 0) : key === 'country' ? b.country : b[key];
-      return (x > y ? 1 : x < y ? -1 : 0) * dir;
-    });
-    return list;
+  // ---------- views ----------
+  function overviewView(d) {
+    return [hero(d), h('div', { class: 'ad-grid' }, [
+      card('Needs attention', 'Pick one to see who.', insights(d)), card('Latest activity', 'Joins and last-seen times.', feed(d)),
+      card('Countries', 'From the connection, not the phone’s location.', barList(d.countries, 'No data yet.')),
+      card('App versions', 'Share of installs.', barList(d.versions, 'No data yet.')), card('Android versions', 'Installs by release.', barList(d.android, 'No data yet.'))])];
+  }
+  function growthView(d) {
+    var n = d.totals.users, names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], wd = [0, 0, 0, 0, 0, 0, 0];
+    d.users.forEach(function (u) { wd[new Date(u.createdAt).getDay()]++; });
+    return [h('div', { class: 'ad-kpis' }, [kpi('Joined this week', nf.format(d.totals.new7d), nf.format(d.totals.new30d) + ' in 30 days'), kpi('Daily vs monthly', (d.totals.active30d ? Math.round(d.totals.active24h / d.totals.active30d * 100) : 0) + '%', nf.format(d.totals.active24h) + ' today, ' + nf.format(d.totals.active30d) + ' this month'), kpi('Sign-ins', nf.format(d.totals.signIns), 'all time')]),
+      h('div', { class: 'ad-grid' }, [
+        card('Do people come back?', 'Share of each week’s sign-ups seen again after 1, 7 and 14 days. Dashes mean it is too early to tell.', cohorts(d), 'wide'),
+        card('Where people drop off', 'From sign-in to still using the app.', barList([{ label: 'Signed in', count: n }, { label: 'Back after a day', count: d.users.filter(function (u) { return u.lastSeen - u.createdAt >= DAY; }).length }, { label: 'Active this week', count: d.totals.active7d }, { label: 'Active this month', count: d.totals.active30d }], 'No data yet.')),
+        card('Best day to launch', 'Sign-ups by weekday, all time.', barList(names.map(function (x, i) { return { label: x, count: wd[i] }; }), 'No data yet.'))])];
+  }
+  function devicesView(d) {
+    var old = outdated(), per = d.totals.users ? (d.totals.installs / d.totals.users).toFixed(1) : '0';
+    var list = old.length ? h('ul', { class: 'ad-feed' }, old.slice(0, 8).map(function (u) { return h('li', null, h('button', { type: 'button', onclick: function () { openUser(u); } }, [h('i', { class: 'ad-k seen' }), h('span', { text: (u.name || u.email) + ' (' + (latest(u).appVersion || '?') + ')' }), h('em', { text: ago(u.lastSeen) })])); })) : h('div', { class: 'ad-empty', text: 'Everyone is on the latest version.' });
+    return [h('div', { class: 'ad-kpis' }, [kpi('Installs', nf.format(d.totals.installs), 'phones signed in'), kpi('Per user', per, 'installs on average'), kpi('App versions', String(d.versions.length), 'in use'), kpi('Behind on updates', nf.format(old.length), 'users on an older version')]),
+      h('div', { class: 'ad-grid' }, [card('App versions', 'Installs by version.', barList(d.versions, 'No data yet.')), card('Android versions', 'Installs by release.', barList(d.android, 'No data yet.')), card('Top phones', 'Most common models.', barList(d.models, 'No data yet.')), card('Needs the update', 'Newest build seen: ' + maxCode() + '.', list)])];
   }
 
+  // ---------- users ----------
+  function selected() { return state.data.users.filter(function (u) { return state.sel.has(u.sub); }); }
   function usersPanel() {
-    var list = filtered(), pages = Math.max(1, Math.ceil(list.length / PAGE));
+    var list = filtered(), pages = Math.max(1, Math.ceil(list.length / PAGE)), now = Date.now();
     if (state.page >= pages) state.page = pages - 1;
-    var shown = list.slice(state.page * PAGE, state.page * PAGE + PAGE);
-    var search = h('input', { class: 'ad-input', type: 'search', placeholder: 'Search name, email, ID, device…', 'aria-label': 'Search users', value: state.q, oninput: function (e) { state.q = e.target.value; state.page = 0; renderTable(); } });
-    var chips = h('div', { class: 'ad-chips' }, [['all', 'Everyone'], ['new7', 'New (7 days)'], ['active7', 'Active (7 days)'], ['unverified', 'Unverified email']].map(function (c) {
-      return h('button', { class: 'ad-chip', type: 'button', text: c[1], 'aria-pressed': state.filter === c[0] ? 'true' : 'false', onclick: function () { state.filter = c[0]; state.page = 0; renderTable(); } });
+    var shown = list.slice(state.page * PAGE, state.page * PAGE + PAGE), all = state.data.users;
+    var search = h('input', { class: 'ad-input', type: 'search', placeholder: 'Search name, email, ID or device', 'aria-label': 'Search users', value: state.q, oninput: function (e) { state.q = e.target.value; state.page = 0; renderTable(); } });
+    var cs = h('select', { class: 'ad-input ad-select', 'aria-label': 'Filter by country', onchange: function (e) { state.country = e.target.value; state.page = 0; renderTable(); } }, [h('option', { value: '', text: 'All countries' })].concat(state.data.countries.map(function (c) { return h('option', { value: c.label, text: flagOf(c.label), selected: state.country === c.label }); })));
+    var chips = h('div', { class: 'ad-chips' }, [['all', 'Everyone'], ['new7', 'New this week'], ['active7', 'Active this week'], ['unverified', 'Unverified'], ['old', 'Old version'], ['dormant', 'Dormant']].map(function (c) {
+      return h('button', { class: 'ad-chip', type: 'button', 'aria-pressed': String(state.filter === c[0]), onclick: function () { state.filter = c[0]; state.page = 0; renderTable(); } }, [c[1], h('i', { text: String(all.filter(function (u) { return match(u, c[0]); }).length) })]);
     }));
     var th = function (label, key) {
       return h('th', { scope: 'col', 'aria-sort': state.sort === key ? (state.dir > 0 ? 'ascending' : 'descending') : false, onclick: function () { if (state.sort === key) state.dir *= -1; else { state.sort = key; state.dir = key === 'name' || key === 'country' ? 1 : -1; } renderTable(); } }, label + (state.sort === key ? (state.dir > 0 ? ' ↑' : ' ↓') : ''));
     };
+    var allOn = shown.length && shown.every(function (u) { return state.sel.has(u.sub); });
+    var master = h('input', { type: 'checkbox', 'aria-label': 'Select everyone on this page', checked: allOn, onchange: function (e) { shown.forEach(function (u) { if (e.target.checked) state.sel.add(u.sub); else state.sel.delete(u.sub); }); renderTable(); } });
     var rows = shown.map(function (u) {
-      var d = latest(u), isNew = Date.now() - u.createdAt < 86400000;
-      return h('tr', { class: 'row', tabindex: '0', onclick: function () { openUser(u); }, onkeydown: function (e) { if (e.key === 'Enter') openUser(u); } }, [
-        h('td', null, h('div', { class: 'ad-user' }, [h('span', { class: 'ad-av', text: initial(u) }), h('div', null, [h('b', { text: u.name || '(no name)' }), h('small', { text: u.email || 'no email' })])])),
-        h('td', { class: 'ad-mono', text: u.sub }),
-        h('td', { class: 'ad-mono', text: (d.id || '-').slice(0, 8) }),
-        h('td', null, [date(u.createdAt).split(',')[0], ' ', isNew ? h('span', { class: 'ad-tag new', text: 'new' }) : null]),
-        h('td', { text: ago(u.lastSeen) }),
-        h('td', { text: d.appVersion || '-' }),
-        h('td', { text: d.model || '-' }),
-        h('td', { text: flagOf(u.country) })
+      var d = latest(u), st = status(u), on = state.sel.has(u.sub);
+      return h('tr', { class: 'row' + (on ? ' sel' : ''), tabindex: '0', onclick: function () { openUser(u); }, onkeydown: function (e) { if (e.key === 'Enter') openUser(u); } }, [
+        h('td', { class: 'ck', 'data-label': 'Select', onclick: function (e) { e.stopPropagation(); } }, h('input', { type: 'checkbox', 'aria-label': 'Select ' + (u.name || u.email), checked: on, onchange: function (e) { if (e.target.checked) state.sel.add(u.sub); else state.sel.delete(u.sub); renderTable(); } })),
+        h('td', { class: 'u' }, h('div', { class: 'ad-user' }, [h('span', { class: 'ad-av ' + st[1], text: initial(u) }), h('div', null, [h('b', { text: u.name || '(no name)' }), h('small', { text: u.email || 'no email' })])])),
+        h('td', { 'data-label': 'Status' }, h('span', { class: 'ad-status ' + st[1], text: st[0] })),
+        h('td', { 'data-label': 'Joined' }, [date(u.createdAt).split(',')[0], now - u.createdAt < DAY ? h('span', { class: 'ad-tag', text: 'new' }) : null]),
+        h('td', { 'data-label': 'Last seen', text: ago(u.lastSeen) }), h('td', { 'data-label': 'App', text: d.appVersion || '-' }), h('td', { 'data-label': 'Device', text: d.model || '-' }), h('td', { 'data-label': 'Country', text: flagOf(u.country) })
       ]);
     });
     var table = h('table', { class: 'ad-table' }, [
-      h('thead', null, h('tr', null, [th('User', 'name'), h('th', { scope: 'col', text: 'Google ID' }), h('th', { scope: 'col', text: 'Avoenix ID' }), th('Joined', 'createdAt'), th('Last seen', 'lastSeen'), th('Version', 'version'), h('th', { scope: 'col', text: 'Device' }), th('Country', 'country')])),
-      h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: '8', class: 'ad-empty', text: state.data.users.length ? 'No one matches that.' : 'No one has signed in yet. The first sign-in will show up here.' })))
+      h('thead', null, h('tr', null, [h('th', { class: 'ck', scope: 'col' }, master), th('User', 'name'), th('Status', 'lastSeen'), th('Joined', 'createdAt'), th('Last seen', 'lastSeen'), th('App', 'version'), h('th', { scope: 'col', text: 'Device' }), th('Country', 'country')])),
+      h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: '8', class: 'ad-empty', text: all.length ? 'No one matches those filters.' : 'No one has signed in yet. The first sign-in will show up here.' })))
     ]);
-    var pager = h('div', { class: 'ad-pager' }, [
-      h('span', { text: nf.format(list.length) + ' of ' + nf.format(state.data.users.length) + ' users' }),
-      h('span', null, [
-        h('button', { class: 'ad-pill', type: 'button', text: 'Previous', disabled: state.page === 0, onclick: function () { state.page--; renderTable(); } }), ' ',
-        ' Page ' + (state.page + 1) + ' / ' + pages + ' ',
-        h('button', { class: 'ad-pill', type: 'button', text: 'Next', disabled: state.page >= pages - 1, onclick: function () { state.page++; renderTable(); } })
-      ])
-    ]);
-    return h('section', { class: 'ad-panel ad-span-12', id: 'users' }, [
-      h('div', { class: 'ad-tools' }, [h('h2', { text: 'Users' }), h('span', { class: 'ad-spacer' }), search, h('button', { class: 'ad-pill', type: 'button', onclick: exportCsv }, [icon(I.down), 'Export CSV'])]),
-      h('div', { class: 'ad-tools' }, chips),
-      h('div', { class: 'ad-tablewrap' }, table), pager
-    ]);
+    var bulk = state.sel.size ? h('div', { class: 'ad-bulk', role: 'region', 'aria-label': 'Selected users' }, [h('b', { text: nf.format(state.sel.size) + ' selected' }), h('span', { class: 'ad-spacer' }),
+      h('button', { class: 'ad-pill', type: 'button', onclick: function () { exportCsv(selected()); } }, [icon(I.down), 'Export']), h('button', { class: 'ad-pill', type: 'button', text: 'Delete', onclick: bulkDelete }), h('button', { class: 'ad-pill', type: 'button', text: 'Clear', onclick: function () { state.sel.clear(); renderTable(); } })]) : null;
+    var pager = h('div', { class: 'ad-pager' }, [h('span', { text: nf.format(list.length) + ' of ' + nf.format(all.length) + ' users' }), h('span', { class: 'ad-pages' }, [
+      h('button', { class: 'ad-pill', type: 'button', text: 'Previous', disabled: state.page === 0, onclick: function () { state.page--; renderTable(); } }), h('span', { text: 'Page ' + (state.page + 1) + ' of ' + pages }),
+      h('button', { class: 'ad-pill', type: 'button', text: 'Next', disabled: state.page >= pages - 1, onclick: function () { state.page++; renderTable(); } })])]);
+    return h('section', { class: 'ad-panel', id: 'users' }, [h('div', { class: 'ad-tools' }, [search, cs, h('button', { class: 'ad-pill', type: 'button', onclick: function () { exportCsv(); } }, [icon(I.down), 'Export all'])]), chips, h('div', { class: 'ad-tablewrap' }, table), pager, bulk]);
   }
   function renderTable() {
-    var keep = document.activeElement && document.activeElement.type === 'search', pos = keep ? document.activeElement.selectionStart : 0;
-    var old = document.getElementById('users'); if (!old) return;
+    var ae = document.activeElement, keep = ae && ae.type === 'search', pos = keep ? ae.selectionStart : 0, old = document.getElementById('users'); if (!old) return;
     old.replaceWith(usersPanel());
     if (keep) { var i = document.querySelector('#users input[type=search]'); i.focus(); i.setSelectionRange(pos, pos); }
   }
+  function bulkDelete() {
+    var us = selected(), input = h('input', { class: 'ad-input', placeholder: 'Type DELETE', 'aria-label': 'Type DELETE to confirm', autocomplete: 'off' }), n = 0;
+    var go = h('button', { class: 'ad-pill', type: 'button', text: 'Delete ' + us.length + ' forever', disabled: true, onclick: function () {
+      go.disabled = true;
+      us.reduce(function (p, u) { return p.then(function () { return api('/api/admin/users?sub=' + encodeURIComponent(u.sub), { method: 'DELETE' }).then(function (r) { if (r.ok) n++; }); }); }, Promise.resolve()).then(function () { closeVeil(); state.sel.clear(); toast(n + ' deleted'); refresh(true); });
+    } });
+    input.addEventListener('input', function () { go.disabled = input.value !== 'DELETE'; });
+    veil(h('div', { class: 'ad-dialog', role: 'alertdialog', 'aria-label': 'Confirm delete' }, [h('h2', { text: 'Delete ' + us.length + ' users?' }), h('p', { text: 'This removes their records and install links from the server. It cannot be undone. They appear again if they sign in again.' }), input, h('div', { class: 'ad-row' }, [h('button', { class: 'ad-pill', type: 'button', text: 'Cancel', onclick: closeVeil }), go])]), true);
+    input.focus();
+  }
 
+  // ---------- command palette ----------
+  function palette() {
+    var input = h('input', { class: 'ad-cmd-in', placeholder: 'Search people, or jump to a view or action', 'aria-label': 'Search people or run a command', autocomplete: 'off', spellcheck: 'false' }), list = h('ul', { class: 'ad-cmd-list', role: 'listbox' }), at = 0, items = [];
+    var cmds = NAV.map(function (n) { return ['Go to ' + n[1], function () { go(n[0]); }, 'view']; }).concat([
+      ['Show users who joined this week', function () { go('users', 'new7'); }, 'filter'], ['Show dormant users', function () { go('users', 'dormant'); }, 'filter'],
+      ['Export all users to CSV', function () { exportCsv(); }, 'action'], ['Refresh data', function () { refresh(false); }, 'action'], ['Switch light or dark', theme, 'action'], ['Sign out', logout, 'action']]);
+    function run(i) { var c = items[i]; if (!c) return; closeVeil(); c[1](); }
+    function draw() {
+      var q = input.value.trim().toLowerCase();
+      items = cmds.filter(function (c) { return !q || c[0].toLowerCase().indexOf(q) >= 0; });
+      if (q) state.data.users.filter(function (u) { return match(u, 'all', q); }).slice(0, 6).forEach(function (u) { items.push([(u.name || u.email) + (u.name && u.email ? ' (' + u.email + ')' : ''), function () { openUser(u); }, 'person']); });
+      at = Math.min(at, Math.max(0, items.length - 1));
+      list.replaceChildren.apply(list, items.length ? items.map(function (c, i) { return h('li', { role: 'option', 'aria-selected': String(i === at), class: i === at ? 'on' : '', onclick: function () { run(i); } }, [h('span', { text: c[0] }), h('em', { text: c[2] })]); }) : [h('li', { class: 'ad-empty', text: 'Nothing matches that.' })]);
+    }
+    input.addEventListener('input', function () { at = 0; draw(); });
+    input.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { at = Math.min(items.length - 1, at + 1); e.preventDefault(); draw(); } else if (e.key === 'ArrowUp') { at = Math.max(0, at - 1); e.preventDefault(); draw(); } else if (e.key === 'Enter') run(at); });
+    veil(h('div', { class: 'ad-cmd', role: 'dialog', 'aria-label': 'Command palette' }, [input, list]), true);
+    draw(); input.focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!state.data || document.querySelector('.ad-veil')) return;
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '');
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(); }
+    else if (e.key === '/' && !typing) { e.preventDefault(); palette(); }
+  });
+
+  // ---------- shell ----------
   function render() {
-    var t = state.data.totals, d = state.data;
-    var pct = t.users ? Math.round(t.verified / t.users * 100) : 0;
+    var d = state.data, v = view();
+    var body = v === 'users' ? usersPanel() : v === 'growth' ? growthView(d) : v === 'devices' ? devicesView(d) : overviewView(d);
+    var nav = h('nav', { class: 'ad-nav', 'aria-label': 'Sections' }, NAV.map(function (n) { return h('a', { href: '#' + n[0], 'aria-current': n[0] === v ? 'page' : false }, [icon(n[2]), h('span', { text: n[1] })]); }));
+    var side = h('aside', { class: 'ad-side' }, [
+      h('div', { class: 'ad-brand' }, [h('img', { src: '/assets/avo.png', alt: '' }), h('span', null, ['Avoenix', h('small', { text: 'Admin' })])]), nav,
+      h('div', { class: 'ad-me' }, [h('span', { class: 'ad-av', text: (state.username || 'A')[0].toUpperCase() }), h('span', { class: 'who' }, [h('b', { text: state.username || 'Admin' }), h('small', { text: 'Signed in' })]),
+        h('button', { class: 'ad-icon', type: 'button', 'aria-label': 'Sign out', title: 'Sign out', onclick: logout }, icon(I.out))])
+    ]);
+    var head = h('header', { class: 'ad-head' }, [
+      h('div', { class: 'ad-title' }, [h('h1', { text: v === 'overview' ? greeting() + ', ' + (state.username || 'boss') : TITLES[v] }), h('p', { class: 'ad-live' }, [h('i', { class: 'ad-pulse' }), 'Live, updated ' + ago(d.generatedAt)])]),
+      h('span', { class: 'ad-spacer' }),
+      h('button', { class: 'ad-cmdbtn', type: 'button', 'aria-label': 'Search or run a command', onclick: palette }, [icon(I.search), h('span', { text: 'Search or jump to' }), h('kbd', { text: '/' })]),
+      h('button', { class: 'ad-pill ad-rf', id: 'rf', type: 'button', 'aria-label': 'Refresh', onclick: function () { refresh(false); } }, [icon(I.refresh), h('span', { class: 'lb', text: 'Refresh' })]),
+      h('button', { class: 'ad-icon', type: 'button', 'aria-label': 'Switch light or dark', onclick: theme }, icon(I.sun)),
+      h('button', { class: 'ad-icon ad-out', type: 'button', 'aria-label': 'Sign out', onclick: logout }, icon(I.out))
+    ]);
     var main = h('main', { class: 'ad-main' }, [
       state.google ? null : h('div', { class: 'ad-banner', role: 'alert' }, ['Sign-ins cannot be saved yet: add ', h('code', { text: 'GOOGLE_WEB_CLIENT_ID' }), ' in Vercel and redeploy.']),
-      h('div', { class: 'ad-hello' }, [
-        h('div', null, [h('h1', null, [greeting() + ', ', h('em', { text: state.username || 'boss' })]), h('p', { text: 'Here is how Avoenix is doing. Updated ' + ago(d.generatedAt) + '.' })])
-      ]),
-      h('div', { class: 'ad-stats' }, [
-        stat('Total users', nf.format(t.users), nf.format(t.installs) + ' installs signed in', true),
-        stat('New users', nf.format(t.new24h), 'last 24 h · ' + nf.format(t.new7d) + ' in 7 d · ' + nf.format(t.new30d) + ' in 30 d'),
-        stat('Active users', nf.format(t.active24h), 'last 24 h · ' + nf.format(t.active7d) + ' in 7 d · ' + nf.format(t.active30d) + ' in 30 d'),
-        stat('Verified email', pct + '%', nf.format(t.verified) + ' of ' + nf.format(t.users)),
-        stat('Sign-ins', nf.format(t.signIns), 'all time')
-      ]),
-      h('div', { class: 'ad-grid' }, [
-        h('section', { class: 'ad-panel ad-span-8' }, [h('h2', { text: 'New users, last 30 days' }), h('p', { class: 'ad-cap', text: 'Each bar is one day (UTC).' }), chart(d.byDay)]),
-        h('section', { class: 'ad-panel ad-span-4' }, [h('h2', { text: 'Countries' }), h('p', { class: 'ad-cap', text: 'From the connection, not the phone’s location.' }), barList(d.countries, 'No data yet.')]),
-        h('section', { class: 'ad-panel ad-span-4' }, [h('h2', { text: 'App versions' }), h('p', { class: 'ad-cap', text: 'Installs by version.' }), barList(d.versions, 'No data yet.')]),
-        h('section', { class: 'ad-panel ad-span-4' }, [h('h2', { text: 'Android versions' }), h('p', { class: 'ad-cap', text: 'Installs by Android release.' }), barList(d.android, 'No data yet.')]),
-        h('section', { class: 'ad-panel ad-span-4' }, [h('h2', { text: 'Top devices' }), h('p', { class: 'ad-cap', text: 'Most common phones.' }), barList(d.models, 'No data yet.')])
-      ]),
-      usersPanel()
-    ]);
-    var top = h('header', { class: 'ad-top' }, [
-      h('div', { class: 'ad-brand' }, [h('img', { src: '/assets/avo.png', alt: '' }), h('span', null, ['Avoenix ', h('small', { text: 'Admin' })])]),
-      h('span', { class: 'ad-spacer' }),
-      h('button', { class: 'ad-pill', id: 'rf', type: 'button', 'aria-label': 'Refresh', onclick: function () { refresh(false); } }, [icon(I.refresh), h('span', { text: 'Refresh' })]),
-      h('button', { class: 'ad-pill', type: 'button', 'aria-label': 'Switch light or dark', onclick: theme }, icon(I.sun)),
-      h('button', { class: 'ad-pill', type: 'button', onclick: logout }, [icon(I.out), h('span', { text: 'Sign out' })])
+      head, h('div', { class: 'ad-body' }, body)
     ]);
     var scroll = window.scrollY;
-    mount(h('div', null, [top, main]));
+    mount(h('div', { class: 'ad-shell' }, [side, main]));
     window.scrollTo(0, scroll);
   }
 
@@ -317,10 +430,10 @@
     ]), true);
     input.focus();
   }
-  function exportCsv() {
+  function exportCsv(only) {
     var cell = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
     var head = ['google_id', 'name', 'email', 'email_verified', 'joined', 'last_seen', 'sign_ins', 'country', 'avoenix_ids', 'devices', 'app_versions'];
-    var rows = filtered().map(function (u) {
+    var rows = (only || filtered()).map(function (u) {
       return [u.sub, u.name, u.email, u.emailVerified, new Date(u.createdAt).toISOString(), new Date(u.lastSeen).toISOString(), u.signIns, u.country,
         (u.devices || []).map(function (d) { return d.id; }).join(' '), (u.devices || []).map(function (d) { return d.model; }).join(' | '), (u.devices || []).map(function (d) { return d.appVersion; }).join(' ')].map(cell).join(',');
     });
